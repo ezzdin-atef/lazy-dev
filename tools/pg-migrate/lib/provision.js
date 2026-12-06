@@ -2,7 +2,7 @@
 // Everything is idempotent: existing users/databases are reused.
 
 import { connect, describe } from './connection.js';
-import { log, qi, ql } from './util.js';
+import { log, qi, ql } from '../../../shared/util.js';
 
 export async function provisionTarget({ target, admin, resetPassword, locale }) {
   if (!target.user) throw new Error('Target URL must include a user name');

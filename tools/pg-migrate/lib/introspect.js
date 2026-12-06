@@ -2,7 +2,7 @@
 // search_path is set to '' so every name returned by pg_get_*def()/format_type()
 // is schema-qualified (same trick pg_dump uses).
 
-import { log, qn } from './util.js';
+import { log, qn } from '../../../shared/util.js';
 
 // Excludes objects that belong to an extension (they are recreated by CREATE EXTENSION).
 export const notExt = (catalog, oidExpr) =>

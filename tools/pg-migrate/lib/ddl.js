@@ -1,7 +1,7 @@
 // Turn the introspected model into ordered lists of SQL statements.
 // Each statement is { name, sql } so failures can be reported precisely.
 
-import { qi, ql, qn } from './util.js';
+import { qi, ql, qn } from '../../../shared/util.js';
 
 const key = (...parts) => parts.join('\u0000');
 const stripSemicolon = (s) => s.trim().replace(/;+\s*$/, '');

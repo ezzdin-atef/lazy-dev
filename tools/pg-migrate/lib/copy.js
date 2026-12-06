@@ -5,7 +5,7 @@
 import { pipeline } from 'node:stream/promises';
 import copyStreams from 'pg-copy-streams';
 import { connect } from './connection.js';
-import { c, log, plural, qi, ql, qn } from './util.js';
+import { c, log, plural, qi, ql, qn } from '../../../shared/util.js';
 
 const { to: copyTo, from: copyFrom } = copyStreams;
 

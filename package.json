@@ -1,16 +1,19 @@
 {
-  "name": "database-migration",
+  "name": "lazy-dev",
   "version": "1.0.0",
-  "description": "Clone a PostgreSQL database (schema + data) from one provider to another, creating the target user/database if needed.",
+  "description": "Working harder to work less. A collection of interactive CLI scripts for boring dev chores.",
   "type": "module",
-  "main": "migrate.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezzdin-atef/lazy-dev.git"
+  },
   "bin": {
-    "pg-migrate": "migrate.js",
-    "s3-download": "s3-download.js"
+    "pg-migrate": "tools/pg-migrate/index.js",
+    "s3-download": "tools/s3-download/index.js"
   },
   "scripts": {
-    "migrate": "node migrate.js",
-    "s3-download": "node s3-download.js"
+    "pg-migrate": "node tools/pg-migrate/index.js",
+    "s3-download": "node tools/s3-download/index.js"
   },
   "engines": {
     "node": ">=20.12"

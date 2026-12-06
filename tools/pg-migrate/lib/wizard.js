@@ -2,8 +2,8 @@
 // to create or reuse the target user and database. Every answer is checked right away.
 
 import { connect, describe, parseDbUrl } from './connection.js';
-import { ask, askHidden, choose, confirm } from './prompt.js';
-import { c, log, section } from './util.js';
+import { ask, askHidden, choose, confirm } from '../../../shared/prompt.js';
+import { c, log, section } from '../../../shared/util.js';
 
 const HINTS = {
   Source: 'the database to copy FROM, e.g. your Neon connection string',

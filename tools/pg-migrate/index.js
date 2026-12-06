@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Back up a PostgreSQL database and clone it (schema + data) from any provider to any other.
-// Run `node migrate.js --help` for usage.
+// Run `pg-migrate --help` (or `npm run pg-migrate -- --help`) for usage.
 
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -9,17 +9,17 @@ import { connect, describe, parseDbUrl } from './lib/connection.js';
 import { copyData } from './lib/copy.js';
 import { buildPlan } from './lib/ddl.js';
 import { introspect, notExt } from './lib/introspect.js';
-import { canPrompt, closePrompts, confirm } from './lib/prompt.js';
+import { canPrompt, closePrompts, confirm } from '../../shared/prompt.js';
 import { provisionTarget } from './lib/provision.js';
-import { banner, c, fmtDuration, fmtNum, log, plural, qi, section, table } from './lib/util.js';
+import { banner, c, fmtDuration, fmtNum, log, plural, qi, section, table } from '../../shared/util.js';
 import { askProject, askUrl, runWizard } from './lib/wizard.js';
 
 const HELP = `
 ${c.bold('pg-migrate')} - back up a PostgreSQL database and clone it to another server.
 
 ${c.bold('Usage')}
-  node migrate.js                       Interactive: asks for everything
-  node migrate.js --project my-app --source <url> --target <url>
+  pg-migrate                            Interactive: asks for everything
+  pg-migrate --project my-app --source <url> --target <url>
 
   --project   PROJECT_NAME         Names the backup folder: backups/<project>-<hash>
   --source    SOURCE_DATABASE_URL  Database to copy from (e.g. Neon)
@@ -387,7 +387,7 @@ main().then(
     closePrompts();
     console.log('');
     log.error(err.message);
-    if (err instanceof UsageError) log.detail('Run "node migrate.js --help" for usage.');
+    if (err instanceof UsageError) log.detail('Run "pg-migrate --help" for usage.');
     if (err.backupFile) log.detail(`The source backup is safe at ${err.backupFile}`);
     process.exit(1);
   },

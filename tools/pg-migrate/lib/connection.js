@@ -3,7 +3,7 @@
 // Neon, Supabase, RDS, Coolify, Railway, a local server, etc.
 
 import pg from 'pg';
-import { log } from './util.js';
+import { log } from '../../../shared/util.js';
 
 export function parseDbUrl(raw, label) {
   if (!raw) throw new Error(`${label} URL is missing`);

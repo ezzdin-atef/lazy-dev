@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Download files from any S3-compatible bucket (AWS S3, DigitalOcean Spaces, MinIO,
 // Cloudflare R2, Backblaze B2, Wasabi, ...) into a local folder, keeping the bucket's
-// folder structure. Run `node s3-download.js --help` for usage.
+// folder structure. Run `s3-download --help` for usage.
 
 import { mkdir, readdir, stat } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { Progress, spinner } from './lib/progress.js';
-import { ask, askHidden, canPrompt, choose, closePrompts, confirm } from './lib/prompt.js';
+import { Progress, spinner } from '../../shared/progress.js';
+import { ask, askHidden, canPrompt, choose, closePrompts, confirm } from '../../shared/prompt.js';
 import {
   PROVIDERS,
   accountFromEndpoint,
@@ -24,7 +24,7 @@ import {
   providerById,
   regionFromEndpoint,
 } from './lib/s3.js';
-import { VERSION, c, fmtBytes, fmtDuration, fmtNum, log, plural, section, table } from './lib/util.js';
+import { VERSION, c, fmtBytes, fmtDuration, fmtNum, log, plural, section, table } from '../../shared/util.js';
 
 const HELP = `
 Download files from an S3 bucket into a local folder, keeping the bucket's folders.
@@ -32,9 +32,9 @@ Works with AWS S3, DigitalOcean Spaces, MinIO, Cloudflare R2, Backblaze B2, Wasa
 any other S3-compatible storage.
 
 Usage:
-  node s3-download.js                    Interactive: asks for everything, lists the
+  s3-download                            Interactive: asks for everything, lists the
                                          files and lets you pick what to download
-  node s3-download.js --out my-backup -y --bucket backups --endpoint <url> ...
+  s3-download --out my-backup -y --bucket backups --endpoint <url> ...
 
 Connection (flag / env):
   --provider <id>       aws | do | minio | r2 | b2 | wasabi | other  (interactive default)
