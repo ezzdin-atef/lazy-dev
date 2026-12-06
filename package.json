@@ -9,17 +9,20 @@
   },
   "bin": {
     "pg-migrate": "tools/pg-migrate/index.js",
-    "s3-download": "tools/s3-download/index.js"
+    "s3-download": "tools/s3-download/index.js",
+    "s3-transfer": "tools/s3-transfer/index.js"
   },
   "scripts": {
     "pg-migrate": "node tools/pg-migrate/index.js",
-    "s3-download": "node tools/s3-download/index.js"
+    "s3-download": "node tools/s3-download/index.js",
+    "s3-transfer": "node tools/s3-transfer/index.js"
   },
   "engines": {
     "node": ">=20.12"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1184.0",
+    "@aws-sdk/lib-storage": "^3.1185.0",
     "pg": "^8.13.0",
     "pg-copy-streams": "^6.0.6"
   }

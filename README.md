@@ -12,6 +12,7 @@ and can also run without questions (`-y`) for automation.
 | --- | --- |
 | [`pg-migrate`](tools/pg-migrate/README.md) | Back up a PostgreSQL database and clone it (schema + data) to another server, e.g. Neon -> Coolify. No `pg_dump` needed. |
 | [`s3-download`](tools/s3-download/README.md) | Download files from any S3-compatible bucket (AWS, DO Spaces, R2, MinIO, B2, ...) with progress, resume and file picking. |
+| [`s3-transfer`](tools/s3-transfer/README.md) | Copy or move files between two S3-compatible buckets, even across providers (e.g. DigitalOcean -> R2), picking files in an interactive folder tree. |
 
 ## Setup
 
@@ -45,11 +46,14 @@ lazy-dev/
 │   │   ├── index.js       # entry point (CLI)
 │   │   ├── lib/           # code only this tool uses
 │   │   └── README.md
-│   └── s3-download/
-│       └── ...
+│   ├── s3-download/
+│   └── s3-transfer/
 ├── shared/                # helpers every tool can use
 │   ├── prompt.js          # ask / askHidden / choose / confirm
 │   ├── progress.js        # progress bars and spinner
+│   ├── tree-select.js     # full-screen folder tree with checkboxes
+│   ├── s3.js              # S3 client, providers, listing, error hints
+│   ├── s3-connect.js      # S3 connection from flags/env or a wizard
 │   └── util.js            # colors, logging, formatting, tables
 ├── .env.example
 └── package.json

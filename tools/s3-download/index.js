@@ -7,23 +7,10 @@ import { mkdir, readdir, stat } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Progress, spinner } from '../../shared/progress.js';
-import { ask, askHidden, canPrompt, choose, closePrompts, confirm } from '../../shared/prompt.js';
-import {
-  PROVIDERS,
-  accountFromEndpoint,
-  detectProvider,
-  downloadObject,
-  explainError,
-  isRetryable,
-  listBuckets,
-  listObjects,
-  localPath,
-  makeClient,
-  normalizeEndpoint,
-  parseSelection,
-  providerById,
-  regionFromEndpoint,
-} from './lib/s3.js';
+import { ask, canPrompt, choose, closePrompts, confirm } from '../../shared/prompt.js';
+import { ConnectionError, askConnection, connectionFromFlagsAndEnv, connectionOptions, isComplete } from '../../shared/s3-connect.js';
+import { explainError, fmtDate, listObjects, makeClient, s3url, where, withRetry } from '../../shared/s3.js';
+import { downloadObject, localPath, parseSelection } from './lib/local.js';
 import { VERSION, c, fmtBytes, fmtDuration, fmtNum, log, plural, section, table } from '../../shared/util.js';
 
 const HELP = `
@@ -64,14 +51,7 @@ What to download:
 `;
 
 const OPTIONS = {
-  provider: { type: 'string' },
-  endpoint: { type: 'string' },
-  region: { type: 'string' },
-  'access-key': { type: 'string' },
-  'secret-key': { type: 'string' },
-  'path-style': { type: 'boolean' },
-  bucket: { type: 'string' },
-  prefix: { type: 'string' },
+  ...connectionOptions(),
   out: { type: 'string' },
   select: { type: 'string' },
   list: { type: 'boolean' },
@@ -83,122 +63,7 @@ const OPTIONS = {
 
 class UsageError extends Error {}
 
-const parseBool = (v) => (v == null || v === '' ? undefined : ['1', 'true', 'yes', 'on'].includes(String(v).toLowerCase()));
-const s3url = (cfg) => `s3://${cfg.bucket}/${cfg.prefix ?? ''}`;
-const where = (cfg) => (cfg.endpoint ? normalizeEndpoint(cfg.endpoint) : `AWS S3 (${cfg.region || 'us-east-1'})`);
-
-// ---- configuration ----
-
-function fromFlagsAndEnv(o) {
-  const env = process.env;
-  const endpoint = o.endpoint ?? env.S3_ENDPOINT ?? env.AWS_ENDPOINT_URL_S3 ?? env.AWS_ENDPOINT_URL;
-  const provider = o.provider ?? detectProvider(endpoint);
-  if (!providerById(provider)) throw new UsageError(`Unknown --provider "${provider}". Use one of: ${PROVIDERS.map((p) => p.id).join(', ')}`);
-  const p = providerById(provider);
-  let bucket = o.bucket ?? env.S3_BUCKET;
-  let prefix = o.prefix ?? env.S3_PREFIX;
-  if (bucket?.includes('/')) {
-    // bucket/folder/sub -> bucket + prefix
-    const [b, ...rest] = bucket.replace(/^s3:\/\//, '').split('/');
-    bucket = b;
-    prefix ??= rest.join('/');
-  }
-  return {
-    provider,
-    endpoint,
-    region: o.region ?? env.S3_REGION ?? regionFromEndpoint(endpoint) ?? env.AWS_REGION ?? p.region,
-    pathStyle: o['path-style'] || (parseBool(env.S3_FORCE_PATH_STYLE) ?? p.pathStyle),
-    accessKeyId: o['access-key'] ?? env.S3_ACCESS_KEY_ID ?? env.AWS_ACCESS_KEY_ID,
-    secretAccessKey: o['secret-key'] ?? env.S3_SECRET_ACCESS_KEY ?? env.AWS_SECRET_ACCESS_KEY,
-    bucket,
-    prefix: prefix || undefined,
-  };
-}
-
-const validUrl = (v) => {
-  try {
-    new URL(normalizeEndpoint(v));
-  } catch {
-    return 'That does not look like a URL, e.g. https://s3.example.com or http://localhost:9000';
-  }
-};
-
-async function askConnection(d) {
-  section('Connection', 'Enter accepts the value in brackets');
-  const defIdx = PROVIDERS.findIndex((p) => p.id === d.provider);
-  const labels = PROVIDERS.map((p) => `${p.name}${p.note ? c.dim(`  (${p.note})`) : ''}`);
-  const p = PROVIDERS[await choose('Where is the bucket?', labels, defIdx + 1)];
-  const same = p.id === d.provider;
-  const cfg = { provider: p.id, pathStyle: same ? d.pathStyle : p.pathStyle };
-
-  if (p.accountId) {
-    const account = await ask('Cloudflare account ID', {
-      def: same ? accountFromEndpoint(d.endpoint) : undefined,
-      validate: (v) => (/^[a-f0-9]{32}$/i.test(v) ? undefined : 'The account ID is 32 hex characters (R2 > Overview).'),
-    });
-    cfg.endpoint = p.endpointFor(null, account.toLowerCase());
-    cfg.region = p.region;
-  } else if (p.endpointFor) {
-    cfg.region = await ask(`Region ${c.dim(`(${p.regionHint})`)}`, { def: same ? d.region : p.region });
-    cfg.endpoint = p.endpointFor(cfg.region);
-    console.log(`  ${c.dim('endpoint')} ${cfg.endpoint}`);
-  } else if (p.id === 'aws') {
-    cfg.region = await ask(`Region ${c.dim(`(${p.regionHint})`)}`, { def: same ? d.region : p.region });
-    cfg.endpoint = undefined;
-  } else {
-    cfg.endpoint = normalizeEndpoint(
-      await ask(`Endpoint URL ${c.dim(`(e.g. ${p.example})`)}`, { def: same ? d.endpoint : undefined, validate: validUrl }),
-    );
-    cfg.region = await ask('Region', { def: same ? d.region : p.region });
-    if (p.id === 'other') cfg.pathStyle = await confirm('Use path-style URLs? (most self-hosted servers need it)', cfg.pathStyle ?? true);
-  }
-
-  section('Credentials');
-  const isAws = p.id === 'aws';
-  cfg.accessKeyId = await ask(`Access key ID${isAws ? c.dim(' (empty = use your AWS profile)') : ''}`, {
-    def: d.accessKeyId,
-    required: !isAws,
-  });
-  cfg.secretAccessKey = cfg.accessKeyId
-    ? await askHidden('Secret access key', { def: d.accessKeyId === cfg.accessKeyId ? d.secretAccessKey : undefined, defLabel: 'keep saved one' })
-    : undefined;
-
-  section('Bucket');
-  cfg.bucket = await pickBucket(cfg, d.bucket);
-  cfg.prefix = (await ask(`Folder inside the bucket ${c.dim('(empty = whole bucket)')}`, { def: d.prefix, required: false })) || undefined;
-  if (cfg.prefix && !cfg.prefix.endsWith('/') && !/\.[a-z0-9]+$/i.test(cfg.prefix)) {
-    // "backups" should not also match "backups-old/": treat a plain name as a folder
-    cfg.prefix += '/';
-  }
-  return cfg;
-}
-
-// Offer the account's buckets when the key may list them; otherwise ask for the name.
-async function pickBucket(cfg, def) {
-  const spin = spinner('Looking up buckets...');
-  let buckets = [];
-  try {
-    buckets = await listBuckets(makeClient(cfg));
-    spin.stop();
-  } catch {
-    spin.stop(); // scoped keys often cannot list buckets: just ask for the name
-  }
-  if (buckets.length) {
-    const other = 'Another bucket (type its name)';
-    const defIdx = Math.max(0, buckets.indexOf(def)) + 1;
-    const i = await choose('Bucket', [...buckets, c.dim(other)], defIdx);
-    if (i < buckets.length) return buckets[i];
-  }
-  return ask('Bucket name', { def });
-}
-
 // ---- listing ----
-
-function fmtDate(d) {
-  if (!d) return ''.padEnd(16);
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
 
 function printList(files, prefix) {
   const MAX = 1000;
@@ -269,18 +134,6 @@ async function buildPlan(files, outDir) {
     renamed.slice(0, 5).forEach((r) => log.detail(r));
   }
   return plan;
-}
-
-async function withRetry(fn, { attempts = 3, signal, onRetry }) {
-  for (let i = 1; ; i++) {
-    try {
-      return await fn();
-    } catch (err) {
-      if (signal.aborted || i >= attempts || !isRetryable(err)) throw err;
-      onRetry?.(err, i);
-      await new Promise((r) => setTimeout(r, 1000 * i));
-    }
-  }
 }
 
 async function downloadAll({ client, cfg, files, jobs }) {
@@ -365,9 +218,8 @@ async function main() {
   console.log(`\n${c.bold(c.cyan('s3-download'))} ${c.dim(`v${VERSION}`)}  ${c.dim('download files from any S3-compatible bucket')}`);
 
   // Connection: flags/env, or the wizard (which uses them as defaults).
-  let cfg = fromFlagsAndEnv(o);
-  const complete = cfg.bucket && (cfg.accessKeyId || cfg.provider === 'aws');
-  if (interactive && !(o.bucket && complete)) cfg = await askConnection(cfg);
+  let cfg = connectionFromFlagsAndEnv(o);
+  if (interactive && !(o.bucket && isComplete(cfg))) cfg = await askConnection(cfg);
   if (!cfg.bucket) throw new UsageError('No bucket: pass --bucket or set S3_BUCKET');
   if (cfg.accessKeyId && !cfg.secretAccessKey) throw new UsageError('No secret key: pass --secret-key or set S3_SECRET_ACCESS_KEY');
 
@@ -502,7 +354,7 @@ main()
   })
   .catch((err) => {
     closePrompts();
-    if (err instanceof UsageError) {
+    if (err instanceof UsageError || err instanceof ConnectionError) {
       log.error(err.message);
       log.detail('Run with --help for usage.');
       process.exitCode = 2;
