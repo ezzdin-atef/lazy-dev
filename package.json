@@ -15,7 +15,8 @@
   "scripts": {
     "pg-migrate": "node tools/pg-migrate/index.js",
     "s3-download": "node tools/s3-download/index.js",
-    "s3-transfer": "node tools/s3-transfer/index.js"
+    "s3-transfer": "node tools/s3-transfer/index.js",
+    "rclone-manager": "node tools/rclone-manager/dist/index.js"
   },
   "engines": {
     "node": ">=20.12"

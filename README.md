@@ -13,6 +13,7 @@ and can also run without questions (`-y`) for automation.
 | [`pg-migrate`](tools/pg-migrate/README.md) | Back up a PostgreSQL database and clone it (schema + data) to another server, e.g. Neon -> Coolify. No `pg_dump` needed. |
 | [`s3-download`](tools/s3-download/README.md) | Download files from any S3-compatible bucket (AWS, DO Spaces, R2, MinIO, B2, ...) with progress, resume and file picking. |
 | [`s3-transfer`](tools/s3-transfer/README.md) | Copy or move files between two S3-compatible buckets, even across providers (e.g. DigitalOcean -> R2), picking files in an interactive folder tree. |
+| [`rclone-manager`](tools/rclone-manager/README.md) | Interactive rclone front-end for SFTP servers: manage remotes, browse, upload/download with a live dashboard, profiles, history and benchmarks. TypeScript + pnpm, own `package.json` (build it first, see its README). |
 
 ## Setup
 
