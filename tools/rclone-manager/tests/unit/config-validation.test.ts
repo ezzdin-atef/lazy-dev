@@ -2,16 +2,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { resolveAppPaths } from '../../src/config/paths.js';
-import { BUILT_IN_PRESETS, findPreset } from '../../src/config/presets.js';
-import { sftpRemoteInputSchema, remoteNameSchema } from '../../src/schemas/remote.schema.js';
-import { settingsSchema } from '../../src/schemas/settings.schema.js';
-import { transferOptionsSchema } from '../../src/schemas/transfer.schema.js';
-import { HistoryService } from '../../src/services/history.service.js';
-import { ProfileService } from '../../src/services/profile.service.js';
-import { SettingsService } from '../../src/services/settings.service.js';
-import { sftpParameters, toRemoteInfo } from '../../src/services/remote.service.js';
-import { transferSpecSchema } from '../../src/schemas/transfer.schema.js';
+import { resolveAppPaths } from '../../lib/config/paths.ts';
+import { BUILT_IN_PRESETS, findPreset } from '../../lib/config/presets.ts';
+import { sftpRemoteInputSchema, remoteNameSchema } from '../../lib/schemas/remote.schema.ts';
+import { settingsSchema } from '../../lib/schemas/settings.schema.ts';
+import { transferOptionsSchema } from '../../lib/schemas/transfer.schema.ts';
+import { HistoryService } from '../../lib/services/history.service.ts';
+import { ProfileService } from '../../lib/services/profile.service.ts';
+import { SettingsService } from '../../lib/services/settings.service.ts';
+import { sftpParameters, toRemoteInfo } from '../../lib/services/remote.service.ts';
+import { transferSpecSchema } from '../../lib/schemas/transfer.schema.ts';
 
 let dir: string;
 beforeEach(() => {

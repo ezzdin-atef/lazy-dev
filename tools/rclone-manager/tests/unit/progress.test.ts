@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyLogLine, effectiveTotal, initialState, percent } from '../../src/services/transfer.service.js';
+import { applyLogLine, effectiveTotal, initialState, percent } from '../../lib/services/transfer.service.ts';
 
 const statsLine = (stats: Record<string, unknown>) => JSON.stringify({ level: 'notice', msg: 'x', stats });
 

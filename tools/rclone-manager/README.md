@@ -26,18 +26,18 @@ Press Ctrl+C to cancel safely.
 
 ## Install
 
-Requires **Node.js 22.22+** and **pnpm**. rclone itself is optional up front: if it is missing,
-rclone-manager offers to download the official build for your OS/CPU, verifies it against the
-release `SHA256SUMS`, and installs it in your user folder (no admin rights).
+Part of the repo's single package: no separate install or build. Requires **Node.js 22.22+**
+(the TypeScript source runs directly with Node's built-in type stripping). rclone itself is
+optional up front: if it is missing, rclone-manager offers to download the official build for your
+OS/CPU, verifies it against the release `SHA256SUMS`, and installs it in your user folder (no admin
+rights).
 
 ```powershell
-cd tools/rclone-manager
-pnpm install
-pnpm build
-pnpm link --global      # puts `rclone-manager` on your PATH
+# from the repo root
+npm install
+npm link                       # optional: puts `rclone-manager` (and the other tools) on your PATH
+npm run rclone-manager         # or: node tools/rclone-manager/index.ts
 ```
-
-Or run without linking: `node dist/index.js` (or `pnpm dev` to run from source).
 
 ## Usage
 
@@ -156,34 +156,39 @@ rclone 1.64+.
 
 ## Development
 
+Run these from the repo root (they cover the TypeScript tools):
+
 ```powershell
-pnpm dev            # run from source (tsx)
-pnpm test           # unit + integration tests (integration tests use a mock rclone)
-pnpm typecheck
-pnpm lint
-pnpm format
-pnpm build
+npm test             # unit + integration tests (integration tests use a mock rclone)
+npm run typecheck
+npm run lint
+npm run format
 ```
 
+The code must stay runnable by Node without a build: use `.ts` import extensions and only
+erasable TypeScript syntax (no enums, namespaces or constructor parameter properties).
+`tsconfig.json` enforces this with `erasableSyntaxOnly`.
+
 ```text
-src/
+tools/rclone-manager/
 ├── index.ts              # commander entry point
-├── app/context.ts        # wiring: settings, stores, rclone discovery, config unlock
-├── commands/             # one file per CLI command
-├── services/             # business logic + rclone integration (no UI)
-│   ├── rclone.service.ts     # spawn wrapper, version/flag detection, private rc API
-│   ├── transfer.service.ts   # command builder (pure) + JSON stats parser + runner
-│   ├── remote.service.ts     # rclone config: list/create/update/rename/delete
-│   ├── remote-fs.service.ts  # lsjson, mkdir, moveto, deletefile, purge, size
-│   ├── benchmark.service.ts, connection.service.ts, installer.service.ts
-│   └── settings/history/profile/filesystem services
-├── ui/                   # prompts, browsers, dashboard, menus, components
-├── workflows/            # upload/download flows, review + run + history
-├── schemas/              # zod schemas for settings, transfers, history, remotes
-├── config/               # app paths, presets, JSON store
-└── utils/                # formatting, errors, process, paths, logger, zip
-tests/
-├── unit/                 # command generation, validation, parsing
-├── integration/          # services against tests/fixtures/mock-rclone.mjs
-└── fixtures/
+├── lib/
+│   ├── app/context.ts    # wiring: settings, stores, rclone discovery, config unlock
+│   ├── commands/         # one file per CLI command
+│   ├── services/         # business logic + rclone integration (no UI)
+│   │   ├── rclone.service.ts     # spawn wrapper, version/flag detection, private rc API
+│   │   ├── transfer.service.ts   # command builder (pure) + JSON stats parser + runner
+│   │   ├── remote.service.ts     # rclone config: list/create/update/rename/delete
+│   │   ├── remote-fs.service.ts  # lsjson, mkdir, moveto, deletefile, purge, size
+│   │   ├── benchmark.service.ts, connection.service.ts, installer.service.ts
+│   │   └── settings/history/profile/filesystem services
+│   ├── ui/               # prompts, browsers, dashboard, menus, components
+│   ├── workflows/        # upload/download flows, review + run + history
+│   ├── schemas/          # zod schemas for settings, transfers, history, remotes
+│   ├── config/           # app paths, presets, JSON store
+│   └── utils/            # formatting, errors, process, paths, logger, zip
+└── tests/
+    ├── unit/             # command generation, validation, parsing
+    ├── integration/      # services against tests/fixtures/mock-rclone.mjs
+    └── fixtures/
 ```

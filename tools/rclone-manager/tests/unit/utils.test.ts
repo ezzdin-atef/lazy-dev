@@ -1,12 +1,12 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { recommendPreset } from '../../src/services/benchmark.service.js';
-import { findChecksum, assetFor } from '../../src/services/installer.service.js';
-import { parseFlags, parseVersion, versionAtLeast } from '../../src/services/rclone.service.js';
-import { classifyRcloneError } from '../../src/utils/errors.js';
-import { displayWidth, formatBytes, formatDuration, isBwLimit, parseSize, truncate } from '../../src/utils/format.js';
-import { redact } from '../../src/utils/logger.js';
-import { cleanLocalPath, joinRemote, normalizeRemotePath, remoteParent } from '../../src/utils/paths.js';
+import { recommendPreset } from '../../lib/services/benchmark.service.ts';
+import { findChecksum, assetFor } from '../../lib/services/installer.service.ts';
+import { parseFlags, parseVersion, versionAtLeast } from '../../lib/services/rclone.service.ts';
+import { classifyRcloneError } from '../../lib/utils/errors.ts';
+import { displayWidth, formatBytes, formatDuration, isBwLimit, parseSize, truncate } from '../../lib/utils/format.ts';
+import { redact } from '../../lib/utils/logger.ts';
+import { cleanLocalPath, joinRemote, normalizeRemotePath, remoteParent } from '../../lib/utils/paths.ts';
 
 describe('format', () => {
   it('formats bytes, durations and sizes', () => {

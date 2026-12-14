@@ -3,12 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { transferOptionsSchema } from '../../src/schemas/transfer.schema.js';
-import { RcloneService } from '../../src/services/rclone.service.js';
-import { RemoteFsService } from '../../src/services/remote-fs.service.js';
-import { RemoteService } from '../../src/services/remote.service.js';
-import { buildTransferCommand, runTransfer } from '../../src/services/transfer.service.js';
-import { AppError } from '../../src/utils/errors.js';
+import { transferOptionsSchema } from '../../lib/schemas/transfer.schema.ts';
+import { RcloneService } from '../../lib/services/rclone.service.ts';
+import { RemoteFsService } from '../../lib/services/remote-fs.service.ts';
+import { RemoteService } from '../../lib/services/remote.service.ts';
+import { buildTransferCommand, runTransfer } from '../../lib/services/transfer.service.ts';
+import { AppError } from '../../lib/utils/errors.ts';
 
 const MOCK = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'mock-rclone.mjs');
 const savedEnv = { ...process.env };

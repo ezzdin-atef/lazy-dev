@@ -1,12 +1,12 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { transferOptionsSchema, type TransferSpec } from '../../src/schemas/transfer.schema.js';
+import { transferOptionsSchema, type TransferSpec } from '../../lib/schemas/transfer.schema.ts';
 import {
   buildFilterRules,
   buildTransferCommand,
   escapeGlob,
   type BuildContext,
-} from '../../src/services/transfer.service.js';
+} from '../../lib/services/transfer.service.ts';
 
 const ctx: BuildContext = {
   features: { flags: new Set(), multiThreadUpload: true, jsonLog: true },
