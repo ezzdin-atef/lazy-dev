@@ -9,13 +9,13 @@ import {
 } from '../../services/benchmark.service.ts';
 import { runConnectionChecks, type CheckStep } from '../../services/connection.service.ts';
 import { percent } from '../../services/transfer.service.ts';
-import { AppError } from '../../utils/errors.ts';
-import { formatBytes, formatDuration, formatSpeed, parseSize } from '../../utils/format.ts';
+import { AppError } from '#shared/errors.ts';
+import { formatBytes, formatDuration, formatSpeed, parseSize } from '#shared/utils/format.ts';
 import { displayRemotePath, normalizeRemotePath } from '../../utils/paths.ts';
 import { pickRemoteDirectory } from '../browsers/remote-browser.ts';
-import { makeTable } from '../components/table.ts';
-import { c, icon, out } from '../components/theme.ts';
-import { ask, askYesNo, choose, isInteractive } from '../prompts/common.ts';
+import { makeTable } from '#shared/ui/table.ts';
+import { c, icon, out } from '#shared/ui/theme.ts';
+import { ask, askYesNo, choose, isInteractive } from '#shared/ui/prompts.ts';
 import { pickRemote } from '../prompts/remote-picker.ts';
 
 function printStep(s: CheckStep): void {

@@ -1,5 +1,7 @@
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { userFolder } from '#shared/storage/user-folder.ts';
 
 export const APP_NAME = 'rclone-manager';
 
@@ -12,31 +14,42 @@ export interface AppPaths {
   bin: string;
 }
 
+/** Everything lives in ~/.my-scripts/rclone-manager. RCLONE_MANAGER_HOME points it elsewhere (tests, portable use). */
+export function resolveAppPaths(env: NodeJS.ProcessEnv = process.env, home = os.homedir()): AppPaths {
+  const root = env.RCLONE_MANAGER_HOME ? path.resolve(env.RCLONE_MANAGER_HOME) : userFolder(APP_NAME, env, home);
+  return { config: root, data: root, logs: path.join(root, 'logs'), bin: path.join(root, 'bin') };
+}
+
+/** The per-OS folders used before ~/.my-scripts. */
+export function legacyFolders(
+  env: NodeJS.ProcessEnv = process.env,
+  platform = process.platform,
+  home = os.homedir(),
+): string[] {
+  const roots =
+    platform === 'win32'
+      ? [env.APPDATA ?? path.join(home, 'AppData', 'Roaming'), env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local')]
+      : platform === 'darwin'
+        ? [path.join(home, 'Library', 'Preferences'), path.join(home, 'Library', 'Application Support')]
+        : [env.XDG_CONFIG_HOME ?? path.join(home, '.config'), env.XDG_DATA_HOME ?? path.join(home, '.local', 'share')];
+  return roots.map((r) => path.join(r, APP_NAME));
+}
+
 /**
- * OS-specific application directories (no admin rights needed):
- *  - Windows: %APPDATA%\rclone-manager and %LOCALAPPDATA%\rclone-manager
- *  - macOS:   ~/Library/Preferences/rclone-manager and ~/Library/Application Support/rclone-manager
- *  - Linux:   $XDG_CONFIG_HOME/rclone-manager and $XDG_DATA_HOME/rclone-manager
- * RCLONE_MANAGER_HOME overrides everything (handy for tests and portable installs).
+ * First run with the new folder: bring settings, profiles and history along. They are copied, so the old
+ * files stay as a backup. Returns the names of the copied files.
  */
-export function resolveAppPaths(env: NodeJS.ProcessEnv = process.env, platform = process.platform): AppPaths {
-  const override = env.RCLONE_MANAGER_HOME;
-  if (override) {
-    const root = path.resolve(override);
-    return { config: root, data: root, logs: path.join(root, 'logs'), bin: path.join(root, 'bin') };
+export function adoptLegacyFiles(root: string, folders: string[]): string[] {
+  if (fs.existsSync(root)) return [];
+  const copied: string[] = [];
+  for (const folder of folders) {
+    for (const name of ['settings.json', 'profiles.json', 'history.json']) {
+      const from = path.join(folder, name);
+      if (!fs.existsSync(from)) continue;
+      fs.mkdirSync(root, { recursive: true });
+      fs.copyFileSync(from, path.join(root, name));
+      copied.push(name);
+    }
   }
-  const home = os.homedir();
-  let config: string;
-  let data: string;
-  if (platform === 'win32') {
-    config = path.join(env.APPDATA ?? path.join(home, 'AppData', 'Roaming'), APP_NAME);
-    data = path.join(env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), APP_NAME);
-  } else if (platform === 'darwin') {
-    config = path.join(home, 'Library', 'Preferences', APP_NAME);
-    data = path.join(home, 'Library', 'Application Support', APP_NAME);
-  } else {
-    config = path.join(env.XDG_CONFIG_HOME ?? path.join(home, '.config'), APP_NAME);
-    data = path.join(env.XDG_DATA_HOME ?? path.join(home, '.local', 'share'), APP_NAME);
-  }
-  return { config, data, logs: path.join(data, 'logs'), bin: path.join(data, 'bin') };
+  return copied;
 }

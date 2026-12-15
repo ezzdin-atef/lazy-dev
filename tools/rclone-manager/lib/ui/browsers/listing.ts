@@ -1,5 +1,5 @@
-import { displayWidth, formatBytes, formatDate, padEnd, truncate } from '../../utils/format.ts';
-import { c, icon } from '../components/theme.ts';
+import { displayWidth, formatBytes, formatDate, padEnd, truncate } from '#shared/utils/format.ts';
+import { c, icon } from '#shared/ui/theme.ts';
 
 /** One aligned line for a file or folder in a browser list. */
 export function entryLabel(e: {

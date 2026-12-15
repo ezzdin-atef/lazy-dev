@@ -3,26 +3,32 @@
   "version": "1.0.0",
   "description": "Working harder to work less. A collection of interactive CLI scripts for boring dev chores.",
   "type": "module",
+  "imports": {
+    "#shared/*": "./shared/*"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ezzdin-atef/lazy-dev.git"
   },
   "bin": {
-    "pg-migrate": "tools/pg-migrate/index.js",
+    "lazy-dev": "tools/lazy-dev/index.ts",
+    "pg-migrate": "tools/pg-migrate/index.ts",
     "rclone-manager": "tools/rclone-manager/index.ts",
-    "s3-download": "tools/s3-download/index.js",
-    "s3-transfer": "tools/s3-transfer/index.js"
+    "s3-download": "tools/s3-download/index.ts",
+    "s3-transfer": "tools/s3-transfer/index.ts"
   },
   "scripts": {
-    "pg-migrate": "node tools/pg-migrate/index.js",
+    "start": "node tools/lazy-dev/index.ts",
+    "pg-migrate": "node tools/pg-migrate/index.ts",
     "rclone-manager": "node tools/rclone-manager/index.ts",
-    "s3-download": "node tools/s3-download/index.js",
-    "s3-transfer": "node tools/s3-transfer/index.js",
+    "s3-download": "node tools/s3-download/index.ts",
+    "s3-transfer": "node tools/s3-transfer/index.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint tools/rclone-manager",
-    "format": "prettier --write tools/rclone-manager",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "lint": "eslint .",
+    "format": "prettier --write shared tools tests",
+    "format:check": "prettier --check shared tools tests",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test"
   },
   "engines": {
     "node": ">=22.22"
@@ -44,6 +50,8 @@
     "@eslint/js": "^10.0.1",
     "@types/cli-progress": "^3.11.6",
     "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "@types/pg-copy-streams": "^1.2.5",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.8",
     "prettier": "^3.10.3",

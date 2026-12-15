@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { JsonStore } from '../config/json-store.ts';
+import { JsonStore } from '#shared/storage/json-store.ts';
 import { profilesFileSchema, type Profile } from '../schemas/history.schema.ts';
 import type { TransferSpec } from '../schemas/transfer.schema.ts';
-import { AppError } from '../utils/errors.ts';
+import { AppError } from '#shared/errors.ts';
 
-/** Saved, repeatable transfers ("Deploy WNH UAT"). */
+/** Saved, repeatable transfers ("Deploy Web UAT"). */
 export class ProfileService {
   private readonly store: JsonStore<typeof profilesFileSchema>;
 
@@ -15,6 +15,21 @@ export class ProfileService {
 
   list(): Profile[] {
     return [...this.store.read().profiles].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** Most recently used first, for quick access. */
+  recent(max: number): Profile[] {
+    const used = (p: Profile) => p.lastRunAt ?? p.createdAt;
+    return this.list()
+      .sort((a, b) => used(b).localeCompare(used(a)))
+      .slice(0, max);
+  }
+
+  /** Whether a transfer with the same source and destination is already saved. */
+  hasSpec(spec: TransferSpec): boolean {
+    const ends = (s: TransferSpec) =>
+      JSON.stringify([s.direction, s.remote, s.sourceBase, s.entries.map((e) => e.name).sort(), s.destination]);
+    return this.list().some((p) => ends(p.spec) === ends(spec));
   }
 
   find(name: string): Profile | undefined {

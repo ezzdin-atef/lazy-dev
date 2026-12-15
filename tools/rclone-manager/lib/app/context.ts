@@ -1,4 +1,4 @@
-import { resolveAppPaths, type AppPaths } from '../config/paths.ts';
+import { adoptLegacyFiles, legacyFolders, resolveAppPaths, type AppPaths } from '../config/paths.ts';
 import { HistoryService } from '../services/history.service.ts';
 import { installRclone } from '../services/installer.service.ts';
 import { ProfileService } from '../services/profile.service.ts';
@@ -6,14 +6,14 @@ import { findRcloneCandidates, RcloneService, type RcloneFeatures } from '../ser
 import { RemoteFsService } from '../services/remote-fs.service.ts';
 import { RemoteService } from '../services/remote.service.ts';
 import { SettingsService } from '../services/settings.service.ts';
-import { AppError } from '../utils/errors.ts';
-import { formatBytes } from '../utils/format.ts';
+import { AppError } from '#shared/errors.ts';
+import { formatBytes } from '#shared/utils/format.ts';
 import { logger } from '../utils/logger.ts';
 import { cleanLocalPath } from '../utils/paths.ts';
-import { c, out } from '../ui/components/theme.ts';
-import { withSpinner } from '../ui/components/spinner.ts';
-import { applyColorMode } from '../ui/components/theme.ts';
-import { ask, askSecret, choose, isInteractive } from '../ui/prompts/common.ts';
+import { c, out } from '#shared/ui/theme.ts';
+import { withSpinner } from '#shared/ui/spinner.ts';
+import { applyColorMode } from '#shared/ui/theme.ts';
+import { ask, askSecret, choose, isInteractive } from '#shared/ui/prompts.ts';
 
 export interface BaseContext {
   paths: AppPaths;
@@ -31,6 +31,11 @@ export interface AppContext extends BaseContext {
 
 export function createBaseContext(): BaseContext {
   const paths = resolveAppPaths();
+  if (!process.env.RCLONE_MANAGER_HOME && !process.env.MY_SCRIPTS_HOME) {
+    const copied = adoptLegacyFiles(paths.config, legacyFolders());
+    // stderr, so --json output stays clean
+    if (copied.length) process.stderr.write(`Copied ${copied.join(', ')} to ${paths.config}\n`);
+  }
   const settings = new SettingsService(paths.config);
   const s = settings.get();
   logger.configure(paths.logs, s.logLevel);
@@ -59,7 +64,9 @@ export async function locateRclone(base: BaseContext): Promise<{ rclone: RcloneS
   const settings = base.settings.get();
   const candidates = findRcloneCandidates({ settingsPath: settings.rclonePath, managedBin: base.paths.bin });
   for (const cand of candidates) {
-    const found = await tryBinary(cand.path, settings.rcloneConfigPath);
+    // Antivirus can hold up a program for seconds, so show that something is happening.
+    const starting = () => tryBinary(cand.path, settings.rcloneConfigPath);
+    const found = isInteractive() ? await withSpinner('Starting rclone', starting) : await starting();
     if (found) {
       logger.info(`using rclone ${found.features.version.raw} at ${cand.path} (${cand.source})`);
       return found;

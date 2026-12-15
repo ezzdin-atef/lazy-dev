@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { AppError, classifyRcloneError } from '../utils/errors.ts';
+import { AppError } from '#shared/errors.ts';
+import { classifyRcloneError } from '../utils/rclone-errors.ts';
 import { logger } from '../utils/logger.ts';
-import { runProcess, type RunOptions, type RunResult } from '../utils/process.ts';
+import { runProcess, type RunOptions, type RunResult } from '#shared/utils/process.ts';
 
 export interface RcloneVersion {
   raw: string;
@@ -153,8 +154,7 @@ export class RcloneService {
 
   features(): Promise<RcloneFeatures> {
     this.featuresCache ??= (async () => {
-      const version = await this.version();
-      const help = await this.run(['help', 'flags'], { timeoutMs: 15000 });
+      const [version, help] = await Promise.all([this.version(), this.run(['help', 'flags'], { timeoutMs: 15000 })]);
       const flags = parseFlags(help.stdout);
       return {
         version,

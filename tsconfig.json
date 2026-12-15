@@ -18,5 +18,5 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true
   },
-  "include": ["tools/**/*.ts", "vitest.config.ts"]
+  "include": ["shared/**/*.ts", "tools/**/*.ts", "tests/**/*.ts", "vitest.config.ts"]
 }

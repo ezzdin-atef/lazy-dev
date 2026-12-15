@@ -7,9 +7,9 @@ import {
   type Direction,
   type TransferOptions,
 } from '../../schemas/transfer.schema.ts';
-import { isBwLimit, isRcloneDuration, isRcloneSize } from '../../utils/format.ts';
-import { c, icon, out } from '../components/theme.ts';
-import { ask, askNumber, askYesNo, choose, Separator } from './common.ts';
+import { isBwLimit, isRcloneDuration, isRcloneSize } from '#shared/utils/format.ts';
+import { c, icon, out } from '#shared/ui/theme.ts';
+import { ask, askNumber, askYesNo, choose, Separator } from '#shared/ui/prompts.ts';
 
 /** Preset picker (step 4). Returns options with streams/transfers from the chosen preset. */
 export async function pickPreset(ctx: AppContext, current: TransferOptions): Promise<TransferOptions> {
@@ -54,6 +54,7 @@ type Key =
   | 'multiThreadChunkSize'
   | 'sftpConcurrency'
   | 'sftpChunkSize'
+  | 'nextcloudChunkSize'
   | 'bwlimit'
   | 'retries'
   | 'lowLevelRetries'
@@ -119,6 +120,15 @@ export async function editAdvanced(
               name: `SFTP chunk size           ${show(o.sftpChunkSize, c.dim('32Ki'))}`,
               value: 'sftpChunkSize' as Key,
               description: 'Max 255Ki-ish; many servers only accept 32Ki.',
+            },
+          ]
+        : []),
+      ...(opts.remoteType === 'webdav' && opts.direction === 'upload'
+        ? [
+            {
+              name: `Nextcloud chunk size      ${show(o.nextcloudChunkSize, c.dim('10Mi'))}`,
+              value: 'nextcloudChunkSize' as Key,
+              description: 'Large files are sent in pieces of this size. Bigger is faster if the server allows it.',
             },
           ]
         : []),
@@ -200,6 +210,9 @@ export async function editAdvanced(
       }
       case 'sftpChunkSize':
         o.sftpChunkSize = await sizeOpt('SFTP chunk size', o.sftpChunkSize);
+        break;
+      case 'nextcloudChunkSize':
+        o.nextcloudChunkSize = await sizeOpt('Nextcloud chunk size, e.g. 50Mi', o.nextcloudChunkSize);
         break;
       case 'bwlimit': {
         const v = await ask('Bandwidth limit, e.g. 10M (=10 MiB/s), off, or "08:00,512k 19:00,off":', {

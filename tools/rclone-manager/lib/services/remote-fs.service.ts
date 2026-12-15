@@ -1,4 +1,5 @@
-import { joinRemote, remoteParent, remoteSpec } from '../utils/paths.ts';
+import { AppError } from '#shared/errors.ts';
+import { joinRemote, normalizeRemotePath, remoteBasename, remoteParent, remoteSpec } from '../utils/paths.ts';
 import type { RcloneService } from './rclone.service.ts';
 
 export interface RemoteEntry {
@@ -91,6 +92,33 @@ export class RemoteFsService {
     await this.rclone.exec(['moveto', remoteSpec(remote, from), remoteSpec(remote, to), ...QUICK_FLAGS], {
       timeoutMs: 300000,
     });
+    return to;
+  }
+
+  /**
+   * Move or copy within one remote (done by the server where the backend supports it). Like mv/cp, an existing
+   * folder or a trailing slash means "into". Never overwrites. Returns the final path.
+   */
+  async relocate(mode: 'move' | 'copy', remote: string, fromRaw: string, toRaw: string): Promise<string> {
+    const from = normalizeRemotePath(fromRaw);
+    const name = remoteBasename(from);
+    if (!name) throw new AppError('INVALID_INPUT', `The top folder cannot be ${mode === 'move' ? 'moved' : 'copied'}`);
+    if (!(await this.stat(remote, from))) throw new AppError('REMOTE_NOT_FOUND', `Not found on ${remote}: ${from}`);
+
+    let to = normalizeRemotePath(toRaw);
+    const into = remoteParent(to) === null || /[\\/]$/.test(toRaw.trim());
+    let existing = into ? null : await this.stat(remote, to);
+    if (into || existing?.isDir) {
+      to = joinRemote(to, name);
+      existing = await this.stat(remote, to);
+    }
+    if (to === from || to.startsWith(`${from}/`))
+      throw new AppError('INVALID_INPUT', `Cannot ${mode} ${from} onto or into itself`);
+    if (existing)
+      throw new AppError('INVALID_INPUT', `${to} already exists on ${remote}`, { hint: 'Pick another name.' });
+
+    // No time limit: big items take a while.
+    await this.rclone.exec([`${mode}to`, remoteSpec(remote, from), remoteSpec(remote, to), '--retries', '1']);
     return to;
   }
 

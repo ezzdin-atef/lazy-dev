@@ -1,6 +1,7 @@
 import net from 'node:net';
-import { classifyRcloneError } from '../utils/errors.ts';
+import { classifyRcloneError } from '../utils/rclone-errors.ts';
 import { joinRemote } from '../utils/paths.ts';
+import { probeNextcloud } from './nextcloud/sign-in.ts';
 import type { RemoteFsService } from './remote-fs.service.ts';
 import type { RemoteInfo } from './remote.service.ts';
 
@@ -94,6 +95,20 @@ export async function runConnectionChecks(
   }
 
   let t = Date.now();
+  if (remote.nextcloud) {
+    const name = 'Nextcloud server';
+    try {
+      const s = await probeNextcloud(remote.nextcloud.base);
+      const ms = Date.now() - t;
+      if (s.maintenance) push({ name, ok: false, detail: 'In maintenance mode', hint: 'Try again later.', ms });
+      else push({ name, ok: true, detail: `Nextcloud ${s.version} answered`, ms });
+    } catch (err) {
+      const e = err as { message: string; hint?: string };
+      push({ name, ok: false, detail: e.message, hint: e.hint, ms: Date.now() - t });
+    }
+    if (steps.some((s) => !s.ok)) return steps;
+    t = Date.now();
+  }
   try {
     const entries = await fsvc.list(remote.name, '');
     push({
@@ -138,6 +153,8 @@ export async function runConnectionChecks(
       push({ name: 'Write access', ok: true, detail: `Created and removed ${p}`, ms: Date.now() - t });
     } catch (err) {
       const e = err as { message: string; hint?: string };
+      // The file may have arrived even though rclone reported a failure.
+      await fsvc.deleteFile(remote.name, p).catch(() => undefined);
       push({ name: 'Write access', ok: false, detail: e.message, hint: e.hint, ms: Date.now() - t });
     }
   }

@@ -12,7 +12,7 @@ export function registerDownload(program: Command): void {
         `
 Examples:
   rclone-manager download
-  rclone-manager download --remote "WNH UAT" --source /var/log/app/ --destination ./logs
+  rclone-manager download --remote "Web UAT" --source /var/log/app/ --destination ./logs
   rclone-manager download -r prod -s backups/db.sql.gz -d C:\\backups -p "High Performance" -y`,
       ),
   ).action(

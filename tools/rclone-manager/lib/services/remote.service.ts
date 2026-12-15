@@ -1,6 +1,18 @@
-import { isSecretKey, sftpRemoteInputSchema, type SftpRemoteInput } from '../schemas/remote.schema.ts';
-import { AppError } from '../utils/errors.ts';
+import {
+  isSecretKey,
+  remoteNameSchema,
+  sftpRemoteInputSchema,
+  type NextcloudRemoteInput,
+  type SftpRemoteInput,
+} from '../schemas/remote.schema.ts';
+import { AppError } from '#shared/errors.ts';
 import { logger } from '../utils/logger.ts';
+import {
+  nextcloudLocation,
+  revealObscured,
+  type NextcloudConnection,
+  type NextcloudLocation,
+} from './nextcloud/location.ts';
 import type { RcloneService } from './rclone.service.ts';
 
 export type RemoteConfig = Record<string, string> & { type: string };
@@ -16,6 +28,8 @@ export interface RemoteInfo {
   hasPassword: boolean;
   hasKeyFile: boolean;
   usesAgent: boolean;
+  /** Set when the remote is a Nextcloud account. */
+  nextcloud: NextcloudLocation | undefined;
 }
 
 /** Turn a raw rclone config section into something safe to display. */
@@ -26,16 +40,18 @@ export function toRemoteInfo(name: string, cfg: Record<string, unknown>): Remote
     safeConfig[k] = isSecretKey(k) && k !== 'ask_password' ? (value ? '(set)' : '') : value;
   }
   const str = (k: string) => (typeof cfg[k] === 'string' && cfg[k] !== '' ? (cfg[k] as string) : undefined);
+  const web = str('type') === 'webdav' ? URL.parse(str('url') ?? '') : null;
   return {
     name,
     type: str('type') ?? 'unknown',
-    host: str('host') ?? str('endpoint') ?? str('url') ?? str('server'),
-    port: str('port') ?? (str('type') === 'sftp' ? '22' : undefined),
+    host: web?.hostname || (str('host') ?? str('endpoint') ?? str('url') ?? str('server')),
+    port: web?.port || (str('port') ?? (str('type') === 'sftp' ? '22' : undefined)),
     user: str('user') ?? str('username'),
     safeConfig,
     hasPassword: Boolean(str('pass')),
     hasKeyFile: Boolean(str('key_file') || str('key_pem')),
     usesAgent: str('key_use_agent') === 'true',
+    nextcloud: nextcloudLocation(cfg),
   };
 }
 
@@ -120,6 +136,34 @@ export class RemoteService {
       }),
     );
     logger.info(`created sftp remote "${input.name}" (${input.user}@${input.host}:${input.port}, auth=${input.auth})`);
+  }
+
+  /** Create a Nextcloud remote, or replace the sign-in of an existing one. */
+  async saveNextcloud(input: NextcloudRemoteInput): Promise<void> {
+    const name = remoteNameSchema.parse(input.name);
+    const parameters = { url: input.url, vendor: 'nextcloud', user: input.user, pass: input.password };
+    if (await this.exists(name)) return this.update(name, parameters);
+    await this.rclone.withRc((call) =>
+      call('config/create', { name, type: 'webdav', parameters, opt: { nonInteractive: true, obscure: true } }),
+    );
+    logger.info(`created nextcloud remote "${name}"`);
+  }
+
+  /** Connection details for the Nextcloud API, password included. Never print or log the result. */
+  async nextcloud(name: string): Promise<NextcloudConnection> {
+    const { nextcloud: location } = await this.get(name);
+    if (!location) {
+      throw new AppError('INVALID_INPUT', `"${name}" is not a Nextcloud remote`, {
+        hint: 'Add one from the main menu: Connect a server.',
+      });
+    }
+    const cfg = (await this.dump())[name];
+    if (!cfg?.user || !cfg.pass) {
+      throw new AppError('INVALID_CONFIG', `"${name}" has no saved sign-in`, {
+        hint: 'Sign in again from the main menu: Connect a server.',
+      });
+    }
+    return { ...location, login: cfg.user, password: revealObscured(cfg.pass) };
   }
 
   /** Update parameters. Values for secret keys must be plain text; rclone obscures them. Empty string clears a value. */

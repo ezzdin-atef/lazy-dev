@@ -12,7 +12,7 @@ export function registerUpload(program: Command): void {
         `
 Examples:
   rclone-manager upload
-  rclone-manager upload --remote "WNH UAT" --source ./out.zip --destination /home/user/wnh-6080/ --streams 8
+  rclone-manager upload --remote "Web UAT" --source ./out.zip --destination /home/user/web-6080/ --streams 8
   rclone-manager upload -r prod -s ./dist/ -d /var/www/app -p Fast -y     # contents of dist (trailing slash)
   rclone-manager upload -r prod -s ./a.txt -s ./b.txt -d uploads -n        # dry run`,
       ),

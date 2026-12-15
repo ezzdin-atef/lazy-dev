@@ -11,15 +11,15 @@ import {
   type BuiltTransfer,
   type TransferResult,
 } from '../services/transfer.service.ts';
-import { AppError } from '../utils/errors.ts';
-import { formatBytes, formatDuration, formatSpeed, pluralize } from '../utils/format.ts';
+import { AppError } from '#shared/errors.ts';
+import { formatBytes, formatDuration, formatSpeed, pluralize } from '#shared/utils/format.ts';
 import { logger } from '../utils/logger.ts';
 import { displayRemotePath, joinRemote, remoteSpec } from '../utils/paths.ts';
-import { withSpinner } from '../ui/components/spinner.ts';
-import { keyValueTable } from '../ui/components/table.ts';
-import { c, icon, out } from '../ui/components/theme.ts';
+import { withSpinner } from '#shared/ui/spinner.ts';
+import { keyValueTable } from '#shared/ui/table.ts';
+import { c, icon, out } from '#shared/ui/theme.ts';
 import { TransferDashboard } from '../ui/dashboard/transfer-dashboard.ts';
-import { ask, askYesNo, choose, isInteractive } from '../ui/prompts/common.ts';
+import { ask, askYesNo, choose, isInteractive } from '#shared/ui/prompts.ts';
 import { editAdvanced, pickPreset } from '../ui/prompts/transfer-options.prompt.ts';
 
 export function describeSource(spec: TransferSpec): string {
@@ -115,13 +115,7 @@ export async function reviewAndRun(
         continue;
       }
       if (action === 'save') {
-        const name = await ask('Profile name:', {
-          required: true,
-          validate: (v) => (ctx.profiles.nameTaken(v) ? 'A profile with this name exists' : true),
-        });
-        ctx.profiles.create(name, spec);
-        out.success(`Saved profile "${name}". Run it later with: rclone-manager profile run "${name}"`);
-        opts = { ...opts, profile: name };
+        opts = { ...opts, profile: await saveProfile(ctx, spec) };
       }
     } else {
       for (const w of built.warnings) out.warn(w);
@@ -131,6 +125,11 @@ export async function reviewAndRun(
     ctx.settings.rememberTransferOptions(spec.options);
     const result = await execute(ctx, spec, built, measured, opts.profile);
 
+    if (result.status === 'success' && isInteractive() && !opts.yes && !opts.profile && !spec.options.dryRun) {
+      const offer = opts.allowSaveProfile !== false && !ctx.profiles.hasSpec(spec);
+      if (offer && (await askYesNo('Save this transfer to run it again from the main menu?', false)))
+        await saveProfile(ctx, spec);
+    }
     if (result.status === 'success' || result.status === 'cancelled' || !isInteractive()) return result;
     const again = await choose<string>('The transfer did not complete. What now?', [
       { name: `${icon.refresh} Retry (files already copied are skipped)`, value: 'retry' },
@@ -148,6 +147,16 @@ export async function reviewAndRun(
       skipReview = true;
     }
   }
+}
+
+async function saveProfile(ctx: AppContext, spec: TransferSpec): Promise<string> {
+  const name = await ask('Name (e.g. "Deploy production"):', {
+    required: true,
+    validate: (v) => (ctx.profiles.nameTaken(v) ? 'A saved transfer with this name exists' : true),
+  });
+  ctx.profiles.create(name, spec);
+  out.success(`Saved "${name}". It is now at the top of the main menu.`);
+  return name;
 }
 
 function printSummary(
@@ -267,7 +276,7 @@ async function execute(
     case 'cancelled':
       out.warn(`Transfer cancelled  ${c.dim(stats)}`);
       out.line(c.dim('  Files that finished are complete. Partially sent files are re-sent from the start next time;'));
-      out.line(c.dim('  rclone does not resume single files mid-way over SFTP.'));
+      out.line(c.dim('  rclone does not resume single files mid-way.'));
       break;
     default:
       out.fail(`Transfer ${result.status === 'partial' ? 'partly failed' : 'failed'}  ${c.dim(stats)}`);

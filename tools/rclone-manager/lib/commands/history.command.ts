@@ -1,11 +1,12 @@
 import type { Command } from 'commander';
 import { transferStatusSchema } from '../schemas/history.schema.ts';
 import { historyMenu, historyTable } from '../ui/menus/history.menu.ts';
-import { isInteractive } from '../ui/prompts/common.ts';
-import { c, out } from '../ui/components/theme.ts';
-import { AppError } from '../utils/errors.ts';
+import { isInteractive } from '#shared/ui/prompts.ts';
+import { c, out } from '#shared/ui/theme.ts';
+import { AppError } from '#shared/errors.ts';
 import { reviewAndRun } from '../workflows/run-transfer.ts';
-import { intArg, withBase, withContext } from './shared.ts';
+import { wholeNumber } from '#shared/cli/options.ts';
+import { withBase, withContext } from './shared.ts';
 
 interface ListOpts {
   remote?: string;
@@ -32,7 +33,7 @@ export function registerHistory(program: Command): void {
     .option('--remote <name>', 'only this remote')
     .option('--status <status>', 'success | failed | partial | cancelled')
     .option('--search <text>', 'match id, paths, remote or error')
-    .option('--limit <n>', 'max entries', intArg(1, 10000), 20)
+    .option('--limit <n>', 'max entries', wholeNumber(1, 10000), 20)
     .option('--json', 'machine-readable output')
     .action(
       withBase(async (ctx, opts: ListOpts) => {

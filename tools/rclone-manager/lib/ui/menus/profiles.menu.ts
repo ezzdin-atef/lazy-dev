@@ -6,9 +6,9 @@ import { cleanLocalPath, displayRemotePath, joinRemote, normalizeRemotePath, rem
 import { reviewAndRun } from '../../workflows/run-transfer.ts';
 import { pickLocalDirectory, pickLocalSource } from '../browsers/local-browser.ts';
 import { pickRemoteDirectory, pickRemoteSources } from '../browsers/remote-browser.ts';
-import { formatDate } from '../../utils/format.ts';
-import { c, icon, out } from '../components/theme.ts';
-import { ask, choose, confirmDangerous, searchChoose, type Choice } from '../prompts/common.ts';
+import { formatDate } from '#shared/utils/format.ts';
+import { c, icon, out } from '#shared/ui/theme.ts';
+import { ask, choose, confirmDangerous, searchChoose, type Choice } from '#shared/ui/prompts.ts';
 import { pickRemote } from '../prompts/remote-picker.ts';
 import { editAdvanced, pickPreset } from '../prompts/transfer-options.prompt.ts';
 
@@ -141,7 +141,7 @@ export async function profilesMenu(ctx: AppContext): Promise<void> {
         validate: (v) => (ctx.profiles.nameTaken(v) ? 'Name taken' : true),
       });
       const p = ctx.profiles.create(name, spec);
-      out.success(`Created "${p.name}". Run it any time with: rclone-manager profile run "${p.name}"`);
+      out.success(`Created "${p.name}". It is now at the top of the main menu.`);
       continue;
     }
     const profile = profiles.find((p) => p.id === pick)!;

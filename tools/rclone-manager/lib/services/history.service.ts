@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { JsonStore } from '../config/json-store.ts';
+import { JsonStore } from '#shared/storage/json-store.ts';
 import { historyFileSchema, type HistoryEntry, type TransferStatus } from '../schemas/history.schema.ts';
 
 export interface HistoryFilter {

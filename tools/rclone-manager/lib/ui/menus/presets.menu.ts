@@ -1,9 +1,9 @@
 import type { AppContext } from '../../app/context.ts';
 import { BUILT_IN_PRESETS, CUSTOM_PRESET, LOAD_WARNING, isBuiltInPreset } from '../../config/presets.ts';
 import { presetSchema, type Preset } from '../../schemas/transfer.schema.ts';
-import { makeTable } from '../components/table.ts';
-import { c, icon, out } from '../components/theme.ts';
-import { ask, askNumber, choose, confirmDangerous } from '../prompts/common.ts';
+import { makeTable } from '#shared/ui/table.ts';
+import { c, icon, out } from '#shared/ui/theme.ts';
+import { ask, askNumber, choose, confirmDangerous } from '#shared/ui/prompts.ts';
 
 export function presetsTable(ctx: AppContext): string {
   const s = ctx.settings.get();

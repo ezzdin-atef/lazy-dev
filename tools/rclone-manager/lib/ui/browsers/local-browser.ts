@@ -5,10 +5,10 @@ import path from 'node:path';
 import type { BaseContext } from '../../app/context.ts';
 import { listDrives, listLocal, localParent, statLocal, type LocalEntry } from '../../services/filesystem.service.ts';
 import type { TransferEntry } from '../../schemas/transfer.schema.ts';
-import { AppError } from '../../utils/errors.ts';
+import { AppError } from '#shared/errors.ts';
 import { cleanLocalPath } from '../../utils/paths.ts';
-import { c, icon, out } from '../components/theme.ts';
-import { ask, choose, pageSize, searchChoose, type Choice } from '../prompts/common.ts';
+import { c, icon, out } from '#shared/ui/theme.ts';
+import { ask, choose, pageSize, searchChoose, type Choice } from '#shared/ui/prompts.ts';
 import { entryLabel, headerLine } from './listing.ts';
 
 export interface LocalSelection {

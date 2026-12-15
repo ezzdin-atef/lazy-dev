@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { AppError } from '../utils/errors.ts';
+import { AppError } from '#shared/errors.ts';
 import { logger } from '../utils/logger.ts';
 import { extractZipEntry, listZipEntries } from '../utils/zip.ts';
 

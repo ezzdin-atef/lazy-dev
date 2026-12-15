@@ -4,14 +4,13 @@ import { CUSTOM_PRESET, findPreset } from '../config/presets.ts';
 import {
   existingBehaviorSchema,
   transferOptionsSchema,
-  type Direction,
   type TransferEntry,
   type TransferOptions,
   type TransferSpec,
 } from '../schemas/transfer.schema.ts';
 import { statLocal } from '../services/filesystem.service.ts';
 import type { TransferResult } from '../services/transfer.service.ts';
-import { AppError } from '../utils/errors.ts';
+import { AppError } from '#shared/errors.ts';
 import {
   cleanLocalPath,
   displayRemotePath,
@@ -22,11 +21,10 @@ import {
 } from '../utils/paths.ts';
 import { pickLocalDirectory, pickLocalSource } from '../ui/browsers/local-browser.ts';
 import { pickRemoteDirectory, pickRemoteSources } from '../ui/browsers/remote-browser.ts';
-import { withSpinner } from '../ui/components/spinner.ts';
-import { c, icon, out } from '../ui/components/theme.ts';
-import { askYesNo, isInteractive } from '../ui/prompts/common.ts';
+import { withSpinner } from '#shared/ui/spinner.ts';
+import { c, icon, out } from '#shared/ui/theme.ts';
+import { isInteractive } from '#shared/ui/prompts.ts';
 import { pickRemote } from '../ui/prompts/remote-picker.ts';
-import { editAdvanced, pickPreset } from '../ui/prompts/transfer-options.prompt.ts';
 import { reviewAndRun } from './run-transfer.ts';
 
 /** Options accepted by `upload` and `download` on the command line. All optional: missing ones are prompted for. */
@@ -54,13 +52,9 @@ function missing(what: string, flag: string): AppError {
 }
 
 /** Merge CLI flags over remembered defaults and validate. */
-export function optionsFromCli(
-  ctx: AppContext,
-  cli: TransferCliOptions,
-): { options: TransferOptions; explicit: boolean } {
+export function optionsFromCli(ctx: AppContext, cli: TransferCliOptions): TransferOptions {
   const base = ctx.settings.defaultTransferOptions();
   let o: TransferOptions = { ...base };
-  let explicit = false;
   if (cli.preset) {
     const p = findPreset(cli.preset, ctx.settings.get().customPresets);
     if (!p)
@@ -74,15 +68,12 @@ export function optionsFromCli(
       transfers: p.transfers,
       ...(p.checkers ? { checkers: p.checkers } : {}),
     };
-    explicit = true;
   }
   if (cli.streams !== undefined) {
     o.streams = cli.streams;
-    explicit = true;
   }
   if (cli.transfers !== undefined) {
     o.transfers = cli.transfers;
-    explicit = true;
   }
   if (cli.streams !== undefined || cli.transfers !== undefined) {
     const p = findPreset(o.preset, ctx.settings.get().customPresets);
@@ -101,10 +92,11 @@ export function optionsFromCli(
       detail: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
     });
   }
-  return { options: parsed.data, explicit };
+  return parsed.data;
 }
 
-async function resolveRemote(ctx: AppContext, name: string | undefined): Promise<string> {
+/** The given remote, the default one in scripts, or ask. */
+export async function resolveRemote(ctx: AppContext, name: string | undefined): Promise<string> {
   if (name) {
     await ctx.remotes.get(name); // throws a helpful error listing remotes
     return name;
@@ -168,21 +160,6 @@ export async function remoteSelectionFromArgs(
   return { base, entries: items.map((i) => ({ name: remoteBasename(i.p), isDir: i.isDir })) };
 }
 
-/** Step 4: when nothing was given on the command line, offer the preset and advanced settings. */
-async function configure(
-  ctx: AppContext,
-  options: TransferOptions,
-  remote: string,
-  direction: Direction,
-): Promise<TransferOptions> {
-  const type = (await ctx.remotes.get(remote)).type;
-  let o = await pickPreset(ctx, options);
-  if (await askYesNo('Adjust advanced settings (bandwidth, filters, existing files, dry run…)?', false)) {
-    o = await editAdvanced(ctx, o, { remoteType: type, direction });
-  }
-  return o;
-}
-
 export async function uploadWorkflow(ctx: AppContext, cli: TransferCliOptions = {}): Promise<TransferResult | null> {
   out.heading(`${icon.upload} Upload`);
   const remote = await resolveRemote(ctx, cli.remote);
@@ -202,8 +179,8 @@ export async function uploadWorkflow(ctx: AppContext, cli: TransferCliOptions = 
     destination = def;
   }
 
-  const { options: base, explicit } = optionsFromCli(ctx, cli);
-  const options = !explicit && !cli.yes && isInteractive() ? await configure(ctx, base, remote, 'upload') : base;
+  // The last used settings apply; the review screen can change them.
+  const options = optionsFromCli(ctx, cli);
 
   const spec: TransferSpec = {
     direction: 'upload',
@@ -230,8 +207,8 @@ export async function downloadWorkflow(ctx: AppContext, cli: TransferCliOptions 
   else if (isInteractive()) destination = await pickLocalDirectory(ctx);
   else destination = ctx.settings.get().defaultLocalDir ?? process.cwd();
 
-  const { options: base, explicit } = optionsFromCli(ctx, cli);
-  const options = !explicit && !cli.yes && isInteractive() ? await configure(ctx, base, remote, 'download') : base;
+  // The last used settings apply; the review screen can change them.
+  const options = optionsFromCli(ctx, cli);
 
   const spec: TransferSpec = {
     direction: 'download',
@@ -247,7 +224,7 @@ export async function downloadWorkflow(ctx: AppContext, cli: TransferCliOptions 
 /** Upload straight into a known remote directory (from the remote browser). */
 export async function uploadInto(ctx: AppContext, remote: string, destination: string): Promise<void> {
   const selection = await pickLocalSource(ctx, `${remote}:${displayRemotePath(destination)}`);
-  const options = await configure(ctx, ctx.settings.defaultTransferOptions(), remote, 'upload');
+  const options = ctx.settings.defaultTransferOptions();
   await reviewAndRun(ctx, {
     direction: 'upload',
     remote,
@@ -266,7 +243,7 @@ export async function downloadItems(
   entries: TransferEntry[],
 ): Promise<void> {
   const destination = await pickLocalDirectory(ctx);
-  const options = await configure(ctx, ctx.settings.defaultTransferOptions(), remote, 'download');
+  const options = ctx.settings.defaultTransferOptions();
   out.line(c.dim(`Downloading ${entries.map((e) => e.name).join(', ') || 'directory contents'}`));
   await reviewAndRun(ctx, { direction: 'download', remote, sourceBase: base, entries, destination, options });
 }

@@ -1,11 +1,11 @@
 import type { AppContext } from '../../app/context.ts';
 import type { HistoryEntry, TransferStatus } from '../../schemas/history.schema.ts';
 import type { HistoryFilter } from '../../services/history.service.ts';
-import { formatBytes, formatDate, formatDuration, formatSpeed, truncateStart } from '../../utils/format.ts';
+import { formatBytes, formatDate, formatDuration, formatSpeed, truncateStart } from '#shared/utils/format.ts';
 import { reviewAndRun } from '../../workflows/run-transfer.ts';
-import { keyValueTable, makeTable } from '../components/table.ts';
-import { c, icon, out } from '../components/theme.ts';
-import { ask, choose, confirmDangerous, pause, searchChoose, type Choice } from '../prompts/common.ts';
+import { keyValueTable, makeTable } from '#shared/ui/table.ts';
+import { c, icon, out } from '#shared/ui/theme.ts';
+import { ask, choose, confirmDangerous, pause, searchChoose, type Choice } from '#shared/ui/prompts.ts';
 
 export function statusText(s: TransferStatus): string {
   switch (s) {

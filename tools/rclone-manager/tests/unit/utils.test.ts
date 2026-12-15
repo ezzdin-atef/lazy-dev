@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { recommendPreset } from '../../lib/services/benchmark.service.ts';
 import { findChecksum, assetFor } from '../../lib/services/installer.service.ts';
 import { parseFlags, parseVersion, versionAtLeast } from '../../lib/services/rclone.service.ts';
-import { classifyRcloneError } from '../../lib/utils/errors.ts';
-import { displayWidth, formatBytes, formatDuration, isBwLimit, parseSize, truncate } from '../../lib/utils/format.ts';
+import { classifyRcloneError } from '../../lib/utils/rclone-errors.ts';
+import { displayWidth, formatBytes, formatDuration, isBwLimit, parseSize, truncate } from '#shared/utils/format.ts';
 import { redact } from '../../lib/utils/logger.ts';
 import { cleanLocalPath, joinRemote, normalizeRemotePath, remoteParent } from '../../lib/utils/paths.ts';
 

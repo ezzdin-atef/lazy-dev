@@ -1,9 +1,9 @@
 import type { Command } from 'commander';
 import { createRemoteInteractive } from '../ui/prompts/remote-form.ts';
-import { isInteractive, requireInteractive } from '../ui/prompts/common.ts';
+import { isInteractive, requireInteractive } from '#shared/ui/prompts.ts';
 import { printRemoteDetails, remoteActions, remotesMenu, remotesTable } from '../ui/menus/remotes.menu.ts';
 import { testRemote } from '../ui/menus/test.menu.ts';
-import { out } from '../ui/components/theme.ts';
+import { out } from '#shared/ui/theme.ts';
 import { withContext } from './shared.ts';
 
 export function registerRemotes(program: Command): void {
@@ -52,7 +52,7 @@ export function registerRemotes(program: Command): void {
 
   remotes
     .command('test <name>')
-    .description('Test SSH connectivity, login and directory access')
+    .description('Test connectivity, login and directory access')
     .option('--write', 'also test write access with a temporary file')
     .action(
       withContext(async (ctx, name: string, opts: { write?: boolean }) =>
@@ -62,7 +62,7 @@ export function registerRemotes(program: Command): void {
 
   remotes
     .command('create')
-    .description('Create a new SFTP remote (guided)')
+    .description('Add an SFTP server or a Nextcloud account (guided)')
     .action(
       withContext(async (ctx) => {
         requireInteractive('Creating a remote');

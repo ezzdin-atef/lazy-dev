@@ -1,8 +1,8 @@
 import type { Command } from 'commander';
 import { presetsMenu, presetsTable } from '../ui/menus/presets.menu.ts';
 import { settingsMenu, settingsSummary } from '../ui/menus/settings.menu.ts';
-import { isInteractive } from '../ui/prompts/common.ts';
-import { out } from '../ui/components/theme.ts';
+import { isInteractive } from '#shared/ui/prompts.ts';
+import { out } from '#shared/ui/theme.ts';
 import { withContext } from './shared.ts';
 
 export function registerSettings(program: Command): void {

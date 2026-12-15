@@ -1,8 +1,8 @@
 import cliProgress from 'cli-progress';
 import { effectiveTotal, percent, type TransferState } from '../../services/transfer.service.ts';
-import { formatBytes, formatDuration, formatSpeed, truncate, truncateStart } from '../../utils/format.ts';
-import { progressBar, renderBox } from '../components/box.ts';
-import { c } from '../components/theme.ts';
+import { formatBytes, formatDuration, formatSpeed, truncate, truncateStart } from '#shared/utils/format.ts';
+import { progressBar, renderBox } from '#shared/ui/box.ts';
+import { c } from '#shared/ui/theme.ts';
 
 export interface DashboardInfo {
   title: string;

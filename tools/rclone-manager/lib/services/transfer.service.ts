@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { TransferSpec } from '../schemas/transfer.schema.ts';
 import type { TransferStatus } from '../schemas/history.schema.ts';
-import { classifyRcloneError, type ClassifiedError } from '../utils/errors.ts';
+import { classifyRcloneError, type ClassifiedError } from '../utils/rclone-errors.ts';
 import { joinRemote, remoteSpec } from '../utils/paths.ts';
 import type { RcloneFeatures, RcloneService } from './rclone.service.ts';
 
@@ -12,7 +12,7 @@ import type { RcloneFeatures, RcloneService } from './rclone.service.ts';
 export interface BuildContext {
   /** Detected rclone features. When flags are unknown (empty set) every flag is assumed supported. */
   features: Pick<RcloneFeatures, 'flags' | 'multiThreadUpload' | 'jsonLog'>;
-  /** Backend type of the remote (sftp, s3, ...). sftp-only flags are skipped for other backends. */
+  /** Backend type of the remote (sftp, s3, ...). Flags meant for another backend are skipped. */
   remoteType: string;
 }
 
@@ -121,6 +121,11 @@ export function buildTransferCommand(spec: TransferSpec, ctx: BuildContext): Bui
     if (o.sftpChunkSize) add('sftp-chunk-size', o.sftpChunkSize);
   } else if (o.sftpConcurrency !== undefined || o.sftpChunkSize) {
     warnings.push(`SFTP options were ignored because "${spec.remote}" is a ${ctx.remoteType} remote.`);
+  }
+  if (ctx.remoteType === 'webdav') {
+    if (o.nextcloudChunkSize) add('webdav-nextcloud-chunk-size', o.nextcloudChunkSize);
+    if (upload && o.streams > 1)
+      warnings.push('WebDAV uploads use one stream per file. To go faster, raise the number of concurrent transfers.');
   }
   if (o.bwlimit && o.bwlimit !== 'off') add('bwlimit', o.bwlimit);
   add('retries', o.retries);

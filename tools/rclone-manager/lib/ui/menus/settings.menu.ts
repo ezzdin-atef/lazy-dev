@@ -3,13 +3,13 @@ import { allPresets } from '../../config/presets.ts';
 import { installRclone } from '../../services/installer.service.ts';
 import { RcloneService } from '../../services/rclone.service.ts';
 import { statLocal } from '../../services/filesystem.service.ts';
-import { formatBytes } from '../../utils/format.ts';
+import { formatBytes } from '#shared/utils/format.ts';
 import { logger } from '../../utils/logger.ts';
 import { cleanLocalPath } from '../../utils/paths.ts';
-import { withSpinner } from '../components/spinner.ts';
-import { keyValueTable } from '../components/table.ts';
-import { applyColorMode, c, icon, out } from '../components/theme.ts';
-import { ask, askNumber, askYesNo, choose } from '../prompts/common.ts';
+import { withSpinner } from '#shared/ui/spinner.ts';
+import { keyValueTable } from '#shared/ui/table.ts';
+import { applyColorMode, c, icon, out } from '#shared/ui/theme.ts';
+import { ask, askNumber, askYesNo, choose } from '#shared/ui/prompts.ts';
 import { pickRemote } from '../prompts/remote-picker.ts';
 
 export function settingsSummary(ctx: AppContext): string {

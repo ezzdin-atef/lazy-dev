@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isBwLimit, isRcloneDuration, isRcloneSize } from '../utils/format.ts';
+import { isBwLimit, isRcloneDuration, isRcloneSize } from '#shared/utils/format.ts';
 
 const sizeString = z.string().trim().refine(isRcloneSize, { message: 'Use an rclone size like 64M, 256Mi or 1G' });
 const durationString = z
@@ -26,6 +26,7 @@ export const transferOptionsSchema = z.object({
   multiThreadChunkSize: sizeString.optional(),
   sftpConcurrency: z.number().int().min(1).max(256).optional(),
   sftpChunkSize: sizeString.optional(),
+  nextcloudChunkSize: sizeString.optional(),
   bwlimit: z.string().trim().refine(isBwLimit, { message: 'Use a limit like 10M, off, or a timetable' }).optional(),
   retries: z.number().int().min(0).max(100).default(3),
   lowLevelRetries: z.number().int().min(0).max(1000).default(10),

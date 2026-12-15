@@ -1,16 +1,20 @@
 import type { AppContext } from '../../app/context.ts';
 import type { RemoteEntry } from '../../services/remote-fs.service.ts';
-import { copyToClipboard } from '../../utils/clipboard.ts';
-import { formatBytes, formatDate } from '../../utils/format.ts';
+import { copyToClipboard } from '#shared/utils/clipboard.ts';
+import { formatBytes, formatDate } from '#shared/utils/format.ts';
 import { displayRemotePath, joinRemote, normalizeRemotePath, remoteParent, remoteSpec } from '../../utils/paths.ts';
 import { downloadItems, uploadInto } from '../../workflows/transfer-workflows.ts';
-import { withSpinner } from '../components/spinner.ts';
-import { keyValueTable } from '../components/table.ts';
-import { c, icon, out, printError } from '../components/theme.ts';
-import { ask, choose, confirmDangerous, pause, searchChoose, type Choice } from '../prompts/common.ts';
-import { isCancel } from '../../utils/errors.ts';
+import { withSpinner } from '#shared/ui/spinner.ts';
+import { keyValueTable } from '#shared/ui/table.ts';
+import { c, icon, out } from '#shared/ui/theme.ts';
+import { reportError } from '../../app/report-error.ts';
+import { ask, choose, confirmDangerous, pause, searchChoose, type Choice } from '#shared/ui/prompts.ts';
+import { isCancel } from '#shared/errors.ts';
 import { entryLabel, headerLine } from './listing.ts';
-import { listOrFallback, RemoteLister } from './remote-browser.ts';
+import { hasFilesystemRoot, listOrFallback, pickRemoteDirectory, RemoteLister } from './remote-browser.ts';
+import { openUrl } from '#shared/utils/open-url.ts';
+import { accountPath } from '../../services/nextcloud/location.ts';
+import { shareItem } from '../menus/shares.menu.ts';
 import { checkbox } from '@inquirer/prompts';
 
 type Action =
@@ -24,6 +28,7 @@ type Action =
   | { t: 'mkdir' }
   | { t: 'refresh' }
   | { t: 'copy' }
+  | { t: 'web' }
   | { t: 'type' }
   | { t: 'exit' };
 
@@ -41,6 +46,13 @@ async function copyPath(remote: string, p: string): Promise<void> {
 /** Full remote file explorer: navigate, transfer, create, rename, delete, details, copy path. */
 export async function exploreRemote(ctx: AppContext, remote: string, start?: string): Promise<void> {
   const lister = new RemoteLister(ctx, remote);
+  const cloud = (await ctx.remotes.get(remote)).nextcloud;
+  const hasRoot = await hasFilesystemRoot(ctx, remote);
+  const shareAction = cloud ? [{ name: '🤝 Share…', value: 'share' }] : [];
+  const relocateActions = [
+    { name: `${icon.folder} Move to…`, value: 'move' },
+    { name: `${icon.plus} Copy to…`, value: 'copyTo' },
+  ];
   let dir = start ?? ctx.settings.remoteMeta(remote).defaultDir ?? '';
   let refresh = false;
   for (;;) {
@@ -48,7 +60,7 @@ export async function exploreRemote(ctx: AppContext, remote: string, start?: str
     try {
       listed = await listOrFallback(lister, dir, refresh);
     } catch (err) {
-      printError(err);
+      reportError(err);
       return;
     }
     refresh = false;
@@ -56,7 +68,7 @@ export async function exploreRemote(ctx: AppContext, remote: string, start?: str
     const parent = remoteParent(dir);
     const pinned: Array<Choice<Action>> = [];
     if (parent !== null) pinned.push({ name: `${icon.up}.. (parent)`, value: { t: 'up' } });
-    else if (dir === '') pinned.push({ name: `${icon.up}/ (filesystem root)`, value: { t: 'root' } });
+    else if (dir === '' && hasRoot) pinned.push({ name: `${icon.up}/ (filesystem root)`, value: { t: 'root' } });
     if (dir !== '') pinned.push({ name: `${icon.home} Login directory (~)`, value: { t: 'home' } });
 
     const items: Array<Choice<Action>> = listed.entries.map((e) => ({
@@ -73,6 +85,7 @@ export async function exploreRemote(ctx: AppContext, remote: string, start?: str
       { name: `${icon.plus} New directory`, value: { t: 'mkdir' } },
       { name: `${icon.refresh} Refresh`, value: { t: 'refresh' } },
       { name: `${icon.clipboard} Copy this path`, value: { t: 'copy' } },
+      ...(cloud ? [{ name: '🌐 Open in the browser', value: { t: 'web' } as Action }] : []),
       { name: `${icon.keyboard}Go to path`, value: { t: 'type' } },
       { name: c.dim(`${icon.back} Back to menu`), value: { t: 'exit' } },
     ];
@@ -103,6 +116,11 @@ export async function exploreRemote(ctx: AppContext, remote: string, start?: str
         case 'copy':
           await copyPath(remote, dir);
           break;
+        case 'web': {
+          const url = `${cloud!.base}/index.php/apps/files/?dir=${encodeURIComponent(accountPath(cloud!, dir))}`;
+          if (!(await openUrl(url))) out.line(url);
+          break;
+        }
         case 'type':
           dir = normalizeRemotePath(await ask('Go to remote path:', { default: dir }));
           break;
@@ -166,7 +184,9 @@ export async function exploreRemote(ctx: AppContext, remote: string, start?: str
               { name: `${icon.browse} Open`, value: 'open' },
               { name: `${icon.download} Download`, value: 'download' },
               { name: `${icon.upload} Upload into it`, value: 'upload' },
+              ...shareAction,
               { name: `${icon.pencil}Rename`, value: 'rename' },
+              ...relocateActions,
               { name: `${icon.details} Details`, value: 'details' },
               { name: `${icon.clipboard} Copy path`, value: 'copy' },
               { name: c.err(`${icon.trash}Delete (with everything inside)`), value: 'delete' },
@@ -177,7 +197,9 @@ export async function exploreRemote(ctx: AppContext, remote: string, start?: str
           } else {
             const what = await choose<string>(`${icon.file} ${e.name}`, [
               { name: `${icon.download} Download`, value: 'download' },
+              ...shareAction,
               { name: `${icon.pencil}Rename`, value: 'rename' },
+              ...relocateActions,
               { name: `${icon.details} Details`, value: 'details' },
               { name: `${icon.clipboard} Copy path`, value: 'copy' },
               { name: c.err(`${icon.trash}Delete`), value: 'delete' },
@@ -190,7 +212,7 @@ export async function exploreRemote(ctx: AppContext, remote: string, start?: str
       }
     } catch (err) {
       if (isCancel(err)) out.info('Cancelled.');
-      else printError(err);
+      else reportError(err);
     }
   }
 }
@@ -224,6 +246,20 @@ async function entryAction(
         success: `Renamed to ${newName}`,
       });
       lister.invalidate(dir);
+      return;
+    }
+    case 'share':
+      await shareItem(ctx, remote, e);
+      return;
+    case 'move':
+    case 'copyTo': {
+      const mode = what === 'move' ? 'move' : 'copy';
+      const target = await pickRemoteDirectory(ctx, remote, { start: dir, message: `${mode} "${e.name}" to` });
+      const final = await withSpinner(mode === 'move' ? 'Moving' : 'Copying', () =>
+        ctx.rfs.relocate(mode, remote, e.path, target && `${target}/`),
+      );
+      out.success(`${mode === 'move' ? 'Moved' : 'Copied'} to ${remoteSpec(remote, final)}`);
+      lister.invalidate();
       return;
     }
     case 'details':

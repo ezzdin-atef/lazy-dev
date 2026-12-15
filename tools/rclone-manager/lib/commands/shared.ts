@@ -1,27 +1,16 @@
 import { InvalidArgumentError, type Command } from 'commander';
+import { collect, wholeNumber } from '#shared/cli/options.ts';
+import { runAction } from '#shared/cli/program.ts';
 import { createBaseContext, createContext, type AppContext, type BaseContext } from '../app/context.ts';
-import { isCancel } from '../utils/errors.ts';
-import { c, out, printError } from '../ui/components/theme.ts';
+import { reportError } from '../app/report-error.ts';
 
-/** Error boundary for every command: friendly errors, exit codes, Ctrl+C = 130. */
-export async function guard(fn: () => Promise<void>): Promise<void> {
-  try {
-    await fn();
-  } catch (err) {
-    if (isCancel(err)) {
-      out.line(c.dim('Cancelled.'));
-      process.exitCode = 130;
-      return;
-    }
-    printError(err);
-    process.exitCode = 1;
-  }
-}
+/** Error boundary of every command: rclone errors are explained and logged. */
+export const runCommand = (action: () => Promise<void>): Promise<void> => runAction(action, reportError);
 
 /** Wrap a command action that needs rclone. */
 export function withContext<A extends unknown[]>(fn: (ctx: AppContext, ...args: A) => Promise<void | boolean>) {
   return (...args: A) =>
-    guard(async () => {
+    runCommand(async () => {
       const ctx = await createContext();
       const ok = await fn(ctx, ...args);
       if (ok === false && !process.exitCode) process.exitCode = 1;
@@ -30,20 +19,7 @@ export function withContext<A extends unknown[]>(fn: (ctx: AppContext, ...args: 
 
 /** Wrap a command action that only needs local app state. */
 export function withBase<A extends unknown[]>(fn: (ctx: BaseContext, ...args: A) => Promise<void>) {
-  return (...args: A) => guard(() => fn(createBaseContext(), ...args));
-}
-
-export function collect(value: string, previous: string[] = []): string[] {
-  return [...previous, value];
-}
-
-export function intArg(min: number, max: number) {
-  return (value: string): number => {
-    const n = Number(value);
-    if (!Number.isInteger(n) || n < min || n > max)
-      throw new InvalidArgumentError(`Expected a whole number between ${min} and ${max}.`);
-    return n;
-  };
+  return (...args: A) => runCommand(() => fn(createBaseContext(), ...args));
 }
 
 export function intList(value: string): number[] {
@@ -66,14 +42,14 @@ export function addTransferOptions(cmd: Command): Command {
       '-p, --preset <name>',
       'transfer preset (Standard, Fast, "High Performance", "Maximum Performance", or custom)',
     )
-    .option('--streams <n>', 'parallel streams per file', intArg(1, 64))
-    .option('--transfers <n>', 'files transferred at the same time', intArg(1, 64))
-    .option('--checkers <n>', 'files checked at the same time', intArg(1, 128))
+    .option('--streams <n>', 'parallel streams per file', wholeNumber(1, 64))
+    .option('--transfers <n>', 'files transferred at the same time', wholeNumber(1, 64))
+    .option('--checkers <n>', 'files checked at the same time', wholeNumber(1, 128))
     .option('--bwlimit <limit>', 'bandwidth limit, e.g. 10M')
     .option('--include <pattern>', 'only transfer matching files (repeatable)', collect)
     .option('--exclude <pattern>', 'skip matching files (repeatable)', collect)
     .option('--existing <mode>', 'existing files: different | skip | update | always')
-    .option('--retries <n>', 'retry attempts', intArg(0, 100))
+    .option('--retries <n>', 'retry attempts', wholeNumber(0, 100))
     .option('-n, --dry-run', 'show what would be transferred without copying')
     .option('-y, --yes', 'skip the review screen and start immediately');
 }

@@ -45,6 +45,15 @@ export const sftpRemoteInputSchema = z
   });
 export type SftpRemoteInput = z.infer<typeof sftpRemoteInputSchema>;
 
+export interface NextcloudRemoteInput {
+  name: string;
+  /** WebDAV address of the account's files. */
+  url: string;
+  user: string;
+  /** Plain-text app password, only ever sent to rclone over its local API. */
+  password: string;
+}
+
 /** Config keys that hold secrets. Their values are never shown, logged or put in process arguments. */
 export const SECRET_KEY_RE = /pass|secret|token|key_pem|private|bearer|session|sas_url|credentials|service_account/i;
 

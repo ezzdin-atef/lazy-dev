@@ -1,6 +1,6 @@
 import type { Command } from 'commander';
 import { exploreRemote } from '../ui/browsers/remote-explorer.ts';
-import { requireInteractive } from '../ui/prompts/common.ts';
+import { requireInteractive } from '#shared/ui/prompts.ts';
 import { pickRemote } from '../ui/prompts/remote-picker.ts';
 import { normalizeRemotePath } from '../utils/paths.ts';
 import { withContext } from './shared.ts';

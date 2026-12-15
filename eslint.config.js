@@ -2,11 +2,10 @@ import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import tseslint from 'typescript-eslint';
 
-// Lints the TypeScript tools. The older plain-JS tools are not linted (yet).
 export default tseslint.config(
-  { ignores: ['node_modules/**', 'tools/pg-migrate/**', 'tools/s3-*/**', 'shared/**', 'eslint.config.js'] },
+  { ignores: ['node_modules/**', 'eslint.config.js', '*backup*/**', 'downloads/**'] },
   {
-    files: ['tools/**/*.ts', 'vitest.config.ts'],
+    files: ['{shared,tools,tests}/**/*.ts', 'vitest.config.ts'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },

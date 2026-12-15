@@ -3,6 +3,7 @@ node_modules/
 migration-errors-*.sql
 
 # Local output (backups, downloads) - only at the repo root, so source files
-# like tools/pg-migrate/lib/backup.js are still tracked.
+# like tools/pg-migrate/lib/services/backup.ts are still tracked.
 /backups/
+/downloads/
 /*backup*/

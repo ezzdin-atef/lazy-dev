@@ -3,7 +3,7 @@
 Clones a PostgreSQL database (structure + data) from one server to another, for example
 Neon -> Coolify. It works with any PostgreSQL provider (Neon, Supabase, RDS, Railway,
 Coolify, local, ...) because it only uses standard PostgreSQL catalogs and `COPY`.
-No `pg_dump`/`pg_restore` or Docker needed - just Node.js 20.12+.
+No `pg_dump`/`pg_restore` or Docker needed - just Node.js.
 
 ## Usage
 
@@ -15,21 +15,17 @@ pg-migrate          # or: npm run pg-migrate
 
 It asks for:
 
-1. **Project name** - names the backup folder (`backups/<project>-<short hash>`).
-2. **Source URL** - the database to copy (e.g. your Neon connection string).
-3. **Target URL** - the target server, logged in as a user that can create users and
-   databases (on Coolify: the `postgres` user of the PostgreSQL resource).
-4. **User** - create a new user or use an existing one, then the username and password.
-5. **Database** - create a new database (UTF8) or use an existing one, then its name.
+1. **Source** and **target**: pick a saved connection or enter a URL. The target login must be able to
+   create users and databases (on Coolify: the `postgres` user of the PostgreSQL resource). A new one
+   can be saved, and saved ones can be edited, renamed or removed in the same list.
+2. **User** and **database** on the target: create new ones or pick existing ones from a list.
+3. **Project name**, which names the backup folder (`backups/<project>-<short hash>`).
 
-Each answer is checked right away: if you pick "create" but the user/database already
-exists (or "existing" but it doesn't), it asks what to do; a wrong password for an
-existing user is asked again. You get a summary before anything is changed. If the target
+Every login is checked right away. You get a summary before anything is changed. If the target
 database already has tables, it asks before dropping and recreating them.
 
-You can pass the project and URLs up front (`--project`, `--source`, `--target`) or put
-them in `.env` (see `.env.example`); they then show up as defaults you accept with Enter.
-Anything missing is always asked for, also in `-y` mode when running in a terminal.
+Servers in `.env` (see `.env.example`) show up as an extra choice. `--source` and `--target` skip their
+question; they take a URL or the name of a saved connection.
 
 ## Backup
 
@@ -51,10 +47,11 @@ migration fails, the backup is kept and its path is printed.
 ### Without questions
 
 ```powershell
-pg-migrate -y --project my-app --source "<source url>" --target "<server url>" --user app_user --password "secret" --database app_db
+pg-migrate -y --project my-app --source neon --target coolify --user app_user --password "secret" --database app_db
 ```
 
-The user and database are created if missing, reused otherwise.
+`neon` and `coolify` are saved connections here; URLs work too. The user and database are created if
+missing, reused otherwise. Without a terminal, `-y` is required.
 
 ## What gets copied
 
@@ -70,21 +67,22 @@ Statements that fail are written to `migration-errors-*.sql` and the exit code i
 
 ## Options
 
-| Flag | Meaning |
-| --- | --- |
-| `--project <name>` | Project name for the backup folder (env `PROJECT_NAME`) |
-| `--backup-dir <dir>` | Parent folder for backups (default `backups`) |
-| `--skip-backup` | Do not download a backup of the source |
-| `--clean` | Drop and recreate migrated schemas on the target without asking |
-| `--schema <name>` | Only migrate this schema (repeatable) |
-| `--exclude-schema <name>` | Skip a schema (repeatable) |
-| `--schema-only` | Structure only, no data |
-| `--jobs <n>` | Tables copied in parallel (default 4) |
-| `--locale <name>` | Locale for a new database, e.g. `C.UTF-8` (if the server default is not UTF-8) |
-| `--user`, `--password`, `--database` | Target user/database for `-y` mode (default: from the target URL) |
-| `--reset-password` | `-y` mode: an existing user gets `--password` |
-| `--skip-verify` | Skip row-count check |
-| `-y, --yes` | No questions (missing values are still asked in a terminal) |
+| Flag                                 | Meaning                                                                        |
+| ------------------------------------ | ------------------------------------------------------------------------------ |
+| `--source`, `--target`               | URL or saved connection (env `SOURCE_DATABASE_URL`, `TARGET_DATABASE_URL`)     |
+| `--project <name>`                   | Project name for the backup folder (env `PROJECT_NAME`)                        |
+| `--backup-dir <dir>`                 | Parent folder for backups (default `backups`)                                  |
+| `--skip-backup`                      | Do not download a backup of the source                                         |
+| `--clean`                            | Drop and recreate migrated schemas on the target without asking                |
+| `--schema <name>`                    | Only migrate this schema (repeatable)                                          |
+| `--exclude-schema <name>`            | Skip a schema (repeatable)                                                     |
+| `--schema-only`                      | Structure only, no data                                                        |
+| `--jobs <n>`                         | Tables copied in parallel (default 4)                                          |
+| `--locale <name>`                    | Locale for a new database, e.g. `C.UTF-8` (if the server default is not UTF-8) |
+| `--user`, `--password`, `--database` | Target user/database for `-y` mode (default: from the target URL)              |
+| `--reset-password`                   | `-y` mode: an existing user gets `--password`                                  |
+| `--skip-verify`                      | Skip row-count check                                                           |
+| `-y, --yes`                          | No questions (missing values are still asked in a terminal)                    |
 
 ## Notes
 
@@ -97,4 +95,3 @@ Statements that fail are written to `migration-errors-*.sql` and the exit code i
   image); missing ones are reported and skipped.
 - Not migrated (reported when found): aggregates, range types, foreign tables, large
   objects, grants to other roles, comments.
-

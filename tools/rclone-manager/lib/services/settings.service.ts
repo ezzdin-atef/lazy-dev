@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { JsonStore } from '../config/json-store.ts';
+import { JsonStore } from '#shared/storage/json-store.ts';
 import { BUILT_IN_PRESETS, findPreset } from '../config/presets.ts';
 import { settingsSchema, type RemoteMeta, type Settings } from '../schemas/settings.schema.ts';
 import { transferOptionsSchema, type Preset, type TransferOptions } from '../schemas/transfer.schema.ts';

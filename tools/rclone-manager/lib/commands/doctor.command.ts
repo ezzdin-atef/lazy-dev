@@ -3,11 +3,11 @@ import type { Command } from 'commander';
 import { createBaseContext, locateRclone } from '../app/context.ts';
 import { findRcloneCandidates, versionAtLeast } from '../services/rclone.service.ts';
 import { RemoteService } from '../services/remote.service.ts';
-import { c, icon, out } from '../ui/components/theme.ts';
-import { isInteractive } from '../ui/prompts/common.ts';
-import type { AppError } from '../utils/errors.ts';
+import { c, icon, out } from '#shared/ui/theme.ts';
+import { isInteractive } from '#shared/ui/prompts.ts';
+import type { AppError } from '#shared/errors.ts';
 import { logger } from '../utils/logger.ts';
-import { guard } from './shared.ts';
+import { runCommand } from './shared.ts';
 
 type Level = 'ok' | 'warn' | 'fail';
 
@@ -129,7 +129,7 @@ export function registerDoctor(program: Command): void {
     .command('doctor')
     .description('Check rclone, configuration, folders and terminal support')
     .action(() =>
-      guard(async () => {
+      runCommand(async () => {
         if (!(await doctor())) process.exitCode = 1;
       }),
     );

@@ -2,7 +2,7 @@ import { checkbox } from '@inquirer/prompts';
 import type { AppContext } from '../../app/context.ts';
 import type { RemoteEntry } from '../../services/remote-fs.service.ts';
 import type { TransferEntry } from '../../schemas/transfer.schema.ts';
-import { AppError } from '../../utils/errors.ts';
+import { AppError } from '#shared/errors.ts';
 import {
   displayRemotePath,
   joinRemote,
@@ -11,9 +11,9 @@ import {
   remoteParent,
   remoteSpec,
 } from '../../utils/paths.ts';
-import { withSpinner } from '../components/spinner.ts';
-import { c, icon, out } from '../components/theme.ts';
-import { ask, choose, pageSize, searchChoose, type Choice } from '../prompts/common.ts';
+import { withSpinner } from '#shared/ui/spinner.ts';
+import { c, icon, out } from '#shared/ui/theme.ts';
+import { ask, choose, pageSize, searchChoose, type Choice } from '#shared/ui/prompts.ts';
 import { entryLabel, headerLine } from './listing.ts';
 
 export interface RemoteSelection {
@@ -48,6 +48,11 @@ export class RemoteLister {
     if (dir === undefined) this.cache.clear();
     else this.cache.delete(normalizeRemotePath(dir));
   }
+}
+
+/** False on WebDAV, where the login directory already is the top. */
+export async function hasFilesystemRoot(ctx: AppContext, remote: string): Promise<boolean> {
+  return (await ctx.remotes.get(remote)).type !== 'webdav';
 }
 
 /** List a directory; if it does not exist, fall back to its parent (or the login directory). */
@@ -114,6 +119,7 @@ export async function pickRemoteDirectory(
       );
   }
 
+  const hasRoot = await hasFilesystemRoot(ctx, remote);
   let refresh = false;
   for (;;) {
     const listed = await listOrFallback(lister, dir, refresh);
@@ -133,7 +139,8 @@ export async function pickRemoteDirectory(
     ];
     if (parent !== null)
       pinned.push({ name: `${icon.up}.. (parent)`, value: { t: 'up' }, description: displayRemotePath(parent) });
-    else if (dir === '') pinned.push({ name: `${icon.up}/ (filesystem root)`, value: { t: 'goto', path: '/' } });
+    else if (dir === '' && hasRoot)
+      pinned.push({ name: `${icon.up}/ (filesystem root)`, value: { t: 'goto', path: '/' } });
     if (meta.defaultDir && normalizeRemotePath(meta.defaultDir) !== dir) {
       pinned.push({
         name: `${icon.home} Default directory`,
@@ -211,6 +218,7 @@ type SrcAction =
 export async function pickRemoteSources(ctx: AppContext, remote: string, start?: string): Promise<RemoteSelection> {
   const lister = new RemoteLister(ctx, remote);
   const meta = ctx.settings.remoteMeta(remote);
+  const hasRoot = await hasFilesystemRoot(ctx, remote);
   let dir = start ?? meta.defaultDir ?? '';
   let refresh = false;
   for (;;) {
@@ -228,7 +236,8 @@ export async function pickRemoteSources(ctx: AppContext, remote: string, start?:
     if (listed.entries.length > 1) pinned.push({ name: '☑  Pick several items here…', value: { t: 'multi' } });
     if (parent !== null)
       pinned.push({ name: `${icon.up}.. (parent)`, value: { t: 'up' }, description: displayRemotePath(parent) });
-    else if (dir === '') pinned.push({ name: `${icon.up}/ (filesystem root)`, value: { t: 'goto', path: '/' } });
+    else if (dir === '' && hasRoot)
+      pinned.push({ name: `${icon.up}/ (filesystem root)`, value: { t: 'goto', path: '/' } });
     pinned.push({ name: `${icon.keyboard}Type a path`, value: { t: 'type' } });
     pinned.push({ name: `${icon.refresh} Refresh`, value: { t: 'refresh' } });
 

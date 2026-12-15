@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { resolveAppPaths } from '../../lib/config/paths.ts';
+import { adoptLegacyFiles, legacyFolders, resolveAppPaths } from '../../lib/config/paths.ts';
 import { BUILT_IN_PRESETS, findPreset } from '../../lib/config/presets.ts';
 import { sftpRemoteInputSchema, remoteNameSchema } from '../../lib/schemas/remote.schema.ts';
 import { settingsSchema } from '../../lib/schemas/settings.schema.ts';
@@ -39,7 +39,7 @@ describe('schemas', () => {
   });
 
   it('accepts remote names with spaces but not leading dashes', () => {
-    expect(remoteNameSchema.safeParse('WNH UAT').success).toBe(true);
+    expect(remoteNameSchema.safeParse('Web UAT').success).toBe(true);
     expect(remoteNameSchema.safeParse('-bad').success).toBe(false);
     expect(remoteNameSchema.safeParse('a:b').success).toBe(false);
   });
@@ -115,22 +115,29 @@ describe('app paths', () => {
     expect(p.config).toBe(path.resolve(dir));
     expect(p.bin).toBe(path.join(path.resolve(dir), 'bin'));
   });
-  it('uses APPDATA / LOCALAPPDATA on Windows', () => {
-    const p = resolveAppPaths({ APPDATA: 'C:\\R', LOCALAPPDATA: 'C:\\L' }, 'win32');
-    expect(p.config).toBe(path.join('C:\\R', 'rclone-manager'));
-    expect(p.data).toBe(path.join('C:\\L', 'rclone-manager'));
+  it('uses ~/.my-scripts by default', () => {
+    const p = resolveAppPaths({}, dir);
+    expect(p.config).toBe(path.join(dir, '.my-scripts', 'rclone-manager'));
+    expect(p.data).toBe(p.config);
   });
-  it('uses XDG folders on Linux', () => {
-    const p = resolveAppPaths({ XDG_CONFIG_HOME: '/c', XDG_DATA_HOME: '/d' }, 'linux');
-    expect(p.config).toBe(path.join('/c', 'rclone-manager'));
+  it('copies files from the old folders once, keeping the originals', () => {
+    const folders = legacyFolders({ APPDATA: path.join(dir, 'R'), LOCALAPPDATA: path.join(dir, 'L') }, 'win32');
+    for (const f of folders) fs.mkdirSync(f, { recursive: true });
+    fs.writeFileSync(path.join(folders[0]!, 'settings.json'), '{"defaultRemote":"Old"}');
+    fs.writeFileSync(path.join(folders[1]!, 'history.json'), '{}');
+    const root = resolveAppPaths({}, dir).config;
+    expect(adoptLegacyFiles(root, folders)).toEqual(['settings.json', 'history.json']);
+    expect(new SettingsService(root).get().defaultRemote).toBe('Old');
+    expect(fs.existsSync(path.join(folders[0]!, 'settings.json'))).toBe(true);
+    expect(adoptLegacyFiles(root, folders)).toEqual([]);
   });
 });
 
 describe('stores', () => {
   it('persists settings and recovers from a corrupt file', () => {
     const s = new SettingsService(dir);
-    s.update((x) => ({ ...x, defaultRemote: 'WNH UAT' }));
-    expect(new SettingsService(dir).get().defaultRemote).toBe('WNH UAT');
+    s.update((x) => ({ ...x, defaultRemote: 'Web UAT' }));
+    expect(new SettingsService(dir).get().defaultRemote).toBe('Web UAT');
     fs.writeFileSync(path.join(dir, 'settings.json'), '{ broken');
     expect(new SettingsService(dir).get().defaultRemote).toBeUndefined();
     expect(fs.readdirSync(dir).some((f) => f.startsWith('settings.json.broken-'))).toBe(true);
@@ -200,11 +207,15 @@ describe('stores', () => {
       destination: 'd',
       options: {},
     });
-    const prof = p.create('Deploy WNH UAT', spec);
-    expect(() => p.create('deploy wnh uat', spec)).toThrow(/already exists/);
-    expect(p.duplicate(prof.id).name).toBe('Deploy WNH UAT (copy)');
+    const prof = p.create('Deploy Web UAT', spec);
+    expect(() => p.create('deploy web uat', spec)).toThrow(/already exists/);
+    expect(p.duplicate(prof.id).name).toBe('Deploy Web UAT (copy)');
+    expect(p.hasSpec({ ...spec, options: { ...spec.options, streams: 9 } })).toBe(true);
+    expect(p.hasSpec({ ...spec, destination: 'elsewhere' })).toBe(false);
+    p.update(prof.id, { lastRunAt: '2999-01-01T00:00:00.000Z' });
+    expect(p.recent(1).map((x) => x.id)).toEqual([prof.id]);
     expect(p.renameRemote('Old', 'New')).toBe(2);
-    expect(p.require('Deploy WNH UAT').spec.remote).toBe('New');
+    expect(p.require('Deploy Web UAT').spec.remote).toBe('New');
     expect(() => p.require('nope')).toThrow(/No saved profile/);
   });
 });

@@ -1,8 +1,8 @@
 import type { Command } from 'commander';
 import { describeProfile, profilesMenu, runProfile } from '../ui/menus/profiles.menu.ts';
-import { isInteractive } from '../ui/prompts/common.ts';
-import { c, out } from '../ui/components/theme.ts';
-import { AppError } from '../utils/errors.ts';
+import { isInteractive } from '#shared/ui/prompts.ts';
+import { c, out } from '#shared/ui/theme.ts';
+import { AppError } from '#shared/errors.ts';
 import { withBase, withContext } from './shared.ts';
 
 export function registerProfile(program: Command): void {
@@ -32,7 +32,7 @@ export function registerProfile(program: Command): void {
 
   profile
     .command('run <name>')
-    .description('Run a saved profile, e.g. profile run "Deploy WNH UAT"')
+    .description('Run a saved profile, e.g. profile run "Deploy Web UAT"')
     .option('-y, --yes', 'skip the review screen')
     .option('-n, --dry-run', 'only show what would be transferred')
     .action(

@@ -9,12 +9,13 @@ import {
   type SftpRemoteInput,
 } from '../../schemas/remote.schema.ts';
 import type { RemoteInfo } from '../../services/remote.service.ts';
-import { AppError } from '../../utils/errors.ts';
+import { AppError } from '#shared/errors.ts';
 import { cleanLocalPath, normalizeRemotePath } from '../../utils/paths.ts';
-import { withSpinner } from '../components/spinner.ts';
-import { c, out } from '../components/theme.ts';
+import { withSpinner } from '#shared/ui/spinner.ts';
+import { c, out } from '#shared/ui/theme.ts';
 import { offerConnectionTest } from '../menus/test.menu.ts';
-import { ask, askNumber, askSecret, askYesNo, choose } from './common.ts';
+import { ask, askNumber, askSecret, askYesNo, choose } from '#shared/ui/prompts.ts';
+import { connectNextcloud } from './nextcloud-form.ts';
 
 export const CREDENTIALS_NOTE = [
   `${c.bold('How rclone stores your password')}`,
@@ -22,7 +23,8 @@ export const CREDENTIALS_NOTE = [
   '  glance. This is NOT encryption — anyone who can read the file can recover them.',
   `  ${c.accent('Encrypted config')} (optional): run ${c.bold('rclone config')} and choose "Set configuration password"`,
   '  to encrypt the whole config file. rclone-manager will then ask for that password once per session.',
-  '  SSH keys or an SSH agent avoid storing a password at all.',
+  '  SSH keys or an SSH agent avoid storing a password at all. For Nextcloud an app password is stored, never',
+  '  your real one; you can revoke it any time on the website under Settings > Security.',
 ].join('\n');
 
 function defaultKnownHosts(): string {
@@ -116,8 +118,16 @@ async function askAdvanced(): Promise<Record<string, string>> {
   return advanced;
 }
 
-/** Guided creation of an SFTP remote. Returns the new remote name. */
+/** Guided creation of a remote. Returns the new remote name. */
 export async function createRemoteInteractive(ctx: AppContext): Promise<string> {
+  const kind = await choose('What do you want to connect to?', [
+    { name: 'Nextcloud', value: 'nextcloud' as const, description: 'Sign in with your browser' },
+    { name: 'SFTP server', value: 'sftp' as const, description: 'Any server you can reach with SSH' },
+  ]);
+  return kind === 'nextcloud' ? (await connectNextcloud(ctx)).name : createSftpInteractive(ctx);
+}
+
+async function createSftpInteractive(ctx: AppContext): Promise<string> {
   out.heading('New SFTP server');
   out.line(c.dim(CREDENTIALS_NOTE));
   out.line();
@@ -168,6 +178,19 @@ export async function createRemoteInteractive(ctx: AppContext): Promise<string> 
 /** Edit an existing remote. SFTP gets a guided form; other backends can edit plain keys. */
 export async function editRemoteInteractive(ctx: AppContext, info: RemoteInfo): Promise<void> {
   const meta = ctx.settings.remoteMeta(info.name);
+  if (info.nextcloud) {
+    const what = await choose('What do you want to change?', [
+      { name: 'Default directory', value: 'dir' as const },
+      { name: 'Sign in again', value: 'login' as const },
+    ]);
+    if (what === 'login') {
+      await connectNextcloud(ctx, { server: info.nextcloud.base, name: info.name, replace: true });
+      return;
+    }
+    const d = await ask('Default remote directory (empty for the top folder):', { default: meta.defaultDir ?? '' });
+    ctx.settings.setRemoteMeta(info.name, { defaultDir: normalizeRemotePath(d) || undefined });
+    return;
+  }
   if (info.type !== 'sftp') {
     out.info(
       `"${info.name}" is a ${info.type} remote. Only its default directory can be edited here; use \`rclone config\` for the rest.`,

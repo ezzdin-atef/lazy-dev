@@ -34,7 +34,7 @@ if (cmd === 'config' && sub === 'dump') {
   }
   out(
     JSON.stringify({
-      'WNH UAT': {
+      'Web UAT': {
         type: 'sftp',
         host: '10.0.0.5',
         user: 'deploy',

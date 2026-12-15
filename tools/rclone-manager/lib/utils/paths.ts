@@ -1,7 +1,7 @@
 import os from 'node:os';
 import path from 'node:path';
 
-/** "WNH UAT" + "/home/user" -> "WNH UAT:/home/user". Paths without a leading / are relative to the login directory. */
+/** "Web UAT" + "/home/user" -> "Web UAT:/home/user". Paths without a leading / are relative to the login directory. */
 export function remoteSpec(remote: string, remotePath: string): string {
   return `${remote}:${remotePath}`;
 }

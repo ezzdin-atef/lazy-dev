@@ -17,10 +17,10 @@ const opts = (o: Record<string, unknown> = {}) => transferOptionsSchema.parse(o)
 function spec(partial: Partial<TransferSpec>): TransferSpec {
   return {
     direction: 'upload',
-    remote: 'WNH UAT',
-    sourceBase: path.resolve('/projects/wnh'),
+    remote: 'Web UAT',
+    sourceBase: path.resolve('/projects/web'),
     entries: [],
-    destination: '/home/user/wnh-6080',
+    destination: '/home/user/web-6080',
     options: opts(),
     ...partial,
   };
@@ -35,7 +35,7 @@ describe('buildTransferCommand', () => {
   it('always uses a non-destructive copy and keeps remote names with spaces as one argument', () => {
     const built = buildTransferCommand(spec({}), ctx);
     expect(built.args[0]).toBe('copy');
-    expect(built.args[2]).toBe('WNH UAT:/home/user/wnh-6080');
+    expect(built.args[2]).toBe('Web UAT:/home/user/web-6080');
     expect(built.args).not.toContain('sync');
     expect(built.args).not.toContain('move');
     expect(built.args).not.toContain('--delete-after');
@@ -43,21 +43,21 @@ describe('buildTransferCommand', () => {
 
   it('copies the contents of the base directory when no entries are selected', () => {
     const built = buildTransferCommand(spec({}), ctx);
-    expect(built.source).toBe(path.resolve('/projects/wnh'));
-    expect(built.destination).toBe('WNH UAT:/home/user/wnh-6080');
+    expect(built.source).toBe(path.resolve('/projects/web'));
+    expect(built.destination).toBe('Web UAT:/home/user/web-6080');
     expect(built.filterArgs).toEqual([]);
   });
 
   it('keeps a single folder name at the destination', () => {
     const built = buildTransferCommand(spec({ entries: [{ name: 'out dir', isDir: true }] }), ctx);
-    expect(built.source).toBe(path.join(path.resolve('/projects/wnh'), 'out dir'));
-    expect(built.destination).toBe('WNH UAT:/home/user/wnh-6080/out dir');
+    expect(built.source).toBe(path.join(path.resolve('/projects/web'), 'out dir'));
+    expect(built.destination).toBe('Web UAT:/home/user/web-6080/out dir');
   });
 
   it('copies a single file into the destination directory', () => {
     const built = buildTransferCommand(spec({ entries: [{ name: 'out.zip', isDir: false }] }), ctx);
-    expect(built.source).toBe(path.join(path.resolve('/projects/wnh'), 'out.zip'));
-    expect(built.destination).toBe('WNH UAT:/home/user/wnh-6080');
+    expect(built.source).toBe(path.join(path.resolve('/projects/web'), 'out.zip'));
+    expect(built.destination).toBe('Web UAT:/home/user/web-6080');
   });
 
   it('uses filter rules for several entries', () => {
@@ -70,7 +70,7 @@ describe('buildTransferCommand', () => {
       }),
       ctx,
     );
-    expect(built.source).toBe(path.resolve('/projects/wnh'));
+    expect(built.source).toBe(path.resolve('/projects/web'));
     const rules = built.filterArgs.filter((_, i) => i % 2 === 1);
     expect(rules).toEqual(['+ /a.txt', '+ /assets/**', '- **']);
   });
@@ -85,7 +85,7 @@ describe('buildTransferCommand', () => {
       }),
       ctx,
     );
-    expect(built.source).toBe('WNH UAT:logs/app');
+    expect(built.source).toBe('Web UAT:logs/app');
     expect(built.destination).toBe(path.join(path.resolve('/tmp/dl'), 'app'));
   });
 

@@ -1,8 +1,8 @@
 import type { Command } from 'commander';
 import type { BenchDirection } from '../services/benchmark.service.ts';
 import { benchmarkWorkflow, testConnectionMenu } from '../ui/menus/test.menu.ts';
-import { requireInteractive } from '../ui/prompts/common.ts';
-import { AppError } from '../utils/errors.ts';
+import { requireInteractive } from '#shared/ui/prompts.ts';
+import { AppError } from '#shared/errors.ts';
 import { intList, withContext } from './shared.ts';
 
 interface BenchOpts {
@@ -26,7 +26,7 @@ export function registerBenchmark(program: Command): void {
     .option('-y, --yes', 'use defaults for anything not given, no prompts')
     .addHelpText(
       'after',
-      '\nExample:\n  rclone-manager benchmark -r "WNH UAT" --size 100M --streams 1,4,8 --dir /tmp -y',
+      '\nExample:\n  rclone-manager benchmark -r "Web UAT" --size 100M --streams 1,4,8 --dir /tmp -y',
     )
     .action(
       withContext(async (ctx, opts: BenchOpts) => {
@@ -52,7 +52,7 @@ export function registerBenchmark(program: Command): void {
 
   program
     .command('test [remote]')
-    .description('Test the connection to a remote (SSH, login, directory access)')
+    .description('Test the connection to a remote (server, login, directory access)')
     .action(
       withContext(async (ctx, remote?: string) => {
         requireInteractive('The connection test menu');

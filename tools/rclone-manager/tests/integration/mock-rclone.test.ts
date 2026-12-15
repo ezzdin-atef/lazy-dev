@@ -8,7 +8,7 @@ import { RcloneService } from '../../lib/services/rclone.service.ts';
 import { RemoteFsService } from '../../lib/services/remote-fs.service.ts';
 import { RemoteService } from '../../lib/services/remote.service.ts';
 import { buildTransferCommand, runTransfer } from '../../lib/services/transfer.service.ts';
-import { AppError } from '../../lib/utils/errors.ts';
+import { AppError } from '#shared/errors.ts';
 
 const MOCK = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'mock-rclone.mjs');
 const savedEnv = { ...process.env };
@@ -49,16 +49,16 @@ describe('rclone service with a mock rclone', () => {
     process.env.MOCK_ENCRYPTED = '1';
     await expect(new RemoteService(r).dump()).rejects.toMatchObject({ code: 'CONFIG_ENCRYPTED' });
     r.setConfigPassword('right');
-    await expect(new RemoteService(r).dump()).resolves.toHaveProperty('WNH UAT');
+    await expect(new RemoteService(r).dump()).resolves.toHaveProperty('Web UAT');
     // the password went through the environment, not the arguments
     expect(calls().flat().join(' ')).not.toContain('right');
   });
 
   it('lists remotes without exposing secrets', async () => {
     const list = await new RemoteService(mockRclone()).list();
-    expect(list.map((r) => r.name).sort()).toEqual(['WNH UAT', 'backups'].sort());
-    const wnh = list.find((r) => r.name === 'WNH UAT')!;
-    expect(wnh).toMatchObject({ type: 'sftp', host: '10.0.0.5', port: '2222', user: 'deploy', hasPassword: true });
+    expect(list.map((r) => r.name).sort()).toEqual(['Web UAT', 'backups'].sort());
+    const web = list.find((r) => r.name === 'Web UAT')!;
+    expect(web).toMatchObject({ type: 'sftp', host: '10.0.0.5', port: '2222', user: 'deploy', hasPassword: true });
     expect(JSON.stringify(list)).not.toMatch(/OBSCUREDxyz|SECRET/);
   });
 
@@ -67,16 +67,16 @@ describe('rclone service with a mock rclone', () => {
   });
 
   it('lists remote directories with lsjson, folders first', async () => {
-    const entries = await new RemoteFsService(mockRclone()).list('WNH UAT', '/var/www');
+    const entries = await new RemoteFsService(mockRclone()).list('Web UAT', '/var/www');
     expect(entries.map((e) => e.name)).toEqual(['alpha', 'Beta.bin', 'zeta.txt']);
     expect(entries[0]!.path).toBe('/var/www/alpha');
     const lsCall = calls().find((c) => c[0] === 'lsjson')!;
-    expect(lsCall[1]).toBe('WNH UAT:/var/www');
+    expect(lsCall[1]).toBe('Web UAT:/var/www');
   });
 
   it('classifies listing errors', async () => {
     process.env.MOCK_LS_ERROR = 'ssh: handshake failed: ssh: unable to authenticate';
-    const err = await new RemoteFsService(mockRclone()).list('WNH UAT', '').catch((e: unknown) => e);
+    const err = await new RemoteFsService(mockRclone()).list('Web UAT', '').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AppError);
     expect((err as AppError).code).toBe('AUTH_FAILED');
     expect((err as AppError).hint).toMatch(/password|key/i);
@@ -84,10 +84,10 @@ describe('rclone service with a mock rclone', () => {
 
   const spec = () => ({
     direction: 'upload' as const,
-    remote: 'WNH UAT',
+    remote: 'Web UAT',
     sourceBase: os.tmpdir(),
     entries: [{ name: 'out.zip', isDir: false }],
-    destination: '/home/user/wnh-6080',
+    destination: '/home/user/web-6080',
     options: transferOptionsSchema.parse({ streams: 8, transfers: 8, preset: 'High Performance' }),
   });
 
@@ -106,7 +106,7 @@ describe('rclone service with a mock rclone', () => {
     expect(res.state.completedFiles).toEqual(['a.bin', 'b.txt']);
     expect(updates.length).toBeGreaterThanOrEqual(3);
     const copyCall = calls().find((c) => c[0] === 'copy')!;
-    expect(copyCall).toContain('WNH UAT:/home/user/wnh-6080');
+    expect(copyCall).toContain('Web UAT:/home/user/web-6080');
     expect(copyCall[copyCall.indexOf('--multi-thread-streams') + 1]).toBe('8');
   });
 
