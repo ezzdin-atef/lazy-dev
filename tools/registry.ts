@@ -18,5 +18,9 @@ export const TOOLS: Tool[] = [
     description: 'Any S3-compatible storage to this computer',
   },
   { name: 's3-transfer', title: '🔁 Copy between buckets', description: 'Copy or move files, also across providers' },
-  { name: 'pg-migrate', title: '🐘 Clone a PostgreSQL database', description: 'Back up and copy to another server' },
+  {
+    name: 'pg-migrate',
+    title: '🐘 PostgreSQL',
+    description: 'Clone, create a database and user, download, connect',
+  },
 ];

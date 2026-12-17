@@ -8,12 +8,12 @@ and can also run without questions (`-y`) for automation.
 
 ## Tools
 
-| Tool | What it does |
-| --- | --- |
-| [`pg-migrate`](tools/pg-migrate/README.md) | Back up a PostgreSQL database and clone it (schema + data) to another server, e.g. Neon -> Coolify. No `pg_dump` needed. |
-| [`s3-download`](tools/s3-download/README.md) | Download files from any S3-compatible bucket (AWS, DO Spaces, R2, MinIO, B2, ...) with progress, resume and file picking. |
-| [`s3-transfer`](tools/s3-transfer/README.md) | Copy or move files between two S3-compatible buckets, even across providers (e.g. DigitalOcean -> R2), picking files in an interactive folder tree. |
-| [`rclone-manager`](tools/rclone-manager/README.md) | Interactive rclone front-end for SFTP servers and Nextcloud: browser sign-in, browse, upload/download with a live dashboard, share with colleagues, profiles, history and benchmarks. |
+| Tool                                               | What it does                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`pg-migrate`](tools/pg-migrate/README.md)         | PostgreSQL chores: clone a database (schema + data) to another server, e.g. Neon -> Coolify; create a UTF8 database with its own user; browse databases, tables and rows; list the databases of a connection and download any or all of them as SQL; save connections to remote servers. No `pg_dump` needed. |
+| [`s3-download`](tools/s3-download/README.md)       | Download files from any S3-compatible bucket (AWS, DO Spaces, R2, MinIO, B2, ...) with progress, resume and file picking.                                                                                                                                                                                     |
+| [`s3-transfer`](tools/s3-transfer/README.md)       | Copy or move files between two S3-compatible buckets, even across providers (e.g. DigitalOcean -> R2), picking files in an interactive folder tree.                                                                                                                                                           |
+| [`rclone-manager`](tools/rclone-manager/README.md) | Interactive rclone front-end for SFTP servers and Nextcloud: browser sign-in, browse, upload/download with a live dashboard, share with colleagues, profiles, history and benchmarks.                                                                                                                         |
 
 ## Setup
 

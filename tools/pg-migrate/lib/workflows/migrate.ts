@@ -11,6 +11,7 @@ import type { MigrateOptions } from '../options.ts';
 import { backUpSource, newBackupFolder } from '../services/backup.ts';
 import { connect, describeServer, type DbServer } from '../services/connection.ts';
 import { copyData } from '../services/copy-data.ts';
+import { startSnapshot } from '../services/snapshot.ts';
 import { buildPlan, type DataTable, type MigrationPlan } from '../services/migration-plan.ts';
 import { provisionTarget } from '../services/provision-target.ts';
 import { notInExtension, readSourceSchema } from '../services/read-schema.ts';
@@ -264,20 +265,6 @@ class Migration {
     out.heading('Finished with problems');
     out.line(keyValueTable(table));
     return EXIT.failed;
-  }
-}
-
-/** Start a read-only transaction and share its snapshot with the copy workers. Null when the server cannot. */
-async function startSnapshot(source: pg.Client): Promise<string | null> {
-  const begin = 'BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY';
-  await source.query(begin);
-  try {
-    return (await source.query<{ id: string }>('select pg_export_snapshot() as id')).rows[0]!.id;
-  } catch (err) {
-    out.warn(`Cannot share a snapshot (${(err as Error).message}); rows written during the copy may be missed`);
-    await source.query('ROLLBACK');
-    await source.query(begin);
-    return null;
   }
 }
 

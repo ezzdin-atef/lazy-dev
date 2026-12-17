@@ -47,6 +47,17 @@ export function parseDbUrl(raw: string, label: string): DbServer {
 export const describeServer = (server: DbServer, database = server.database): string =>
   `${server.user}@${server.host}:${server.port}/${database}`;
 
+/** The postgresql:// URL of a server, the reverse of parseDbUrl. */
+export function serverUrl(server: Omit<DbServer, 'label'>, database = server.database): string {
+  const login = encodeURIComponent(server.user) + (server.password ? `:${encodeURIComponent(server.password)}` : '');
+  const host = server.host.includes(':') ? `[${server.host}]` : server.host;
+  const params = new URLSearchParams();
+  if (server.sslmode !== 'prefer') params.set('sslmode', server.sslmode);
+  if (server.options) params.set('options', server.options);
+  const query = params.size ? `?${params.toString()}` : '';
+  return `postgresql://${login}@${host}:${server.port}/${encodeURIComponent(database)}${query}`;
+}
+
 export const isSameDatabase = (a: DbServer, b: DbServer): boolean =>
   a.host === b.host && a.port === b.port && a.database === b.database;
 

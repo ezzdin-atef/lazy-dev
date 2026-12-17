@@ -100,7 +100,18 @@ const ANSWERS: Array<[RegExp, (params: unknown[]) => Row[]]> = [
     /from pg_database where datname/,
     ([name]) => (server.databases.includes(name as string) ? [{ enc: 'UTF8', owner: 'postgres' }] : []),
   ],
-  [/datname as name/, () => server.databases.map((name) => ({ name, encoding: 'UTF8' }))],
+  [
+    /datname as name/,
+    () =>
+      server.databases.map((name) => ({
+        name,
+        encoding: 'UTF8',
+        owner: 'postgres',
+        canConnect: true,
+        bytes: '8000000',
+        size: '8 MB',
+      })),
+  ],
   [/select 1 from pg_namespace/, () => [{ one: 1 }]],
   [/limit 10/, () => server.existing.map((name) => ({ name }))],
   [/select nspname from pg_namespace/, () => [{ nspname: 'public' }, { nspname: 'audit' }]],

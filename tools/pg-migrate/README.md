@@ -5,6 +5,17 @@ Neon -> Coolify. It works with any PostgreSQL provider (Neon, Supabase, RDS, Rai
 Coolify, local, ...) because it only uses standard PostgreSQL catalogs and `COPY`.
 No `pg_dump`/`pg_restore` or Docker needed - just Node.js.
 
+Run without options for a menu with every action:
+
+| Action                                                        | Command                      |
+| ------------------------------------------------------------- | ---------------------------- |
+| Clone a database to another server                            | `pg-migrate` (options below) |
+| Create a UTF8 database and a user with a password             | `pg-migrate create`          |
+| Database navigator: look inside databases, tables and rows    | `pg-migrate browse`          |
+| List the databases of a connection, and download any of them  | `pg-migrate databases`       |
+| Download one, several or all databases to this computer       | `pg-migrate download`        |
+| Add, test, edit or remove saved connections (local or remote) | `pg-migrate connections`     |
+
 ## Usage
 
 See the [root README](../../README.md#setup) for setup. Run from the repo root:
@@ -83,6 +94,94 @@ Statements that fail are written to `migration-errors-*.sql` and the exit code i
 | `--reset-password`                   | `-y` mode: an existing user gets `--password`                                  |
 | `--skip-verify`                      | Skip row-count check                                                           |
 | `-y, --yes`                          | No questions (missing values are still asked in a terminal)                    |
+
+## Create a database and user
+
+```powershell
+pg-migrate create
+```
+
+Pick a server (a login that can create users and databases, e.g. `postgres`), then type the
+database name, the username and its password (asked twice). You get a summary first. It then:
+
+- creates the database with `ENCODING 'UTF8'` (owned by the new user),
+- creates the user with `LOGIN` and the password,
+- grants the user every right on the database and makes it owner of the `public` schema,
+- logs in as the new user to check it works, and offers to copy its connection URL to the
+  clipboard and to save it as a connection.
+
+An existing database or user is reused after you agree (an existing user can get a new password).
+Without questions:
+
+```powershell
+pg-migrate create -y --server coolify --database blog --user blog_user --password "secret"
+```
+
+`--locale C.UTF-8` sets the locale if the server's default one is not UTF-8. `TARGET_DATABASE_URL`,
+`TARGET_DB_NAME`, `TARGET_DB_USER` and `TARGET_DB_PASSWORD` from `.env` work as defaults.
+
+## Database navigator
+
+```powershell
+pg-migrate browse
+pg-migrate browse --server coolify --database shop
+```
+
+Walk a server step by step: pick a connection, a database (with sizes), a schema (skipped when there
+is only `public`) and a table (type to search; with row estimates and sizes). For a table you get:
+
+- **Structure**: columns with type, null, default and primary key, plus indexes and constraints.
+- **Rows**, one page at a time, sorted by the primary key. The page fits the terminal: long values are
+  cut, and columns that do not fit are listed as "+N more". From the page you can:
+  - go to the next, previous, first or last page (Enter repeats the last move),
+  - open a row to see every column with full values,
+  - filter with a SQL condition, e.g. `email like '%@gmail.com'`,
+  - sort by any column, ascending or descending,
+  - pick which columns to show.
+
+The navigator only reads: its connection is read-only, so nothing can be changed by accident, and
+queries stop after 60 seconds. The list of databases (`pg-migrate databases`) also leads here.
+
+## List databases
+
+```powershell
+pg-migrate databases
+```
+
+Pick a connection to see every database on that server: name, owner, encoding and size, plus the total.
+Databases this login may not open are greyed out. From there you can download any of them, refresh the
+list, or switch to another connection. `pg-migrate databases -y --server coolify` only prints the list.
+
+## Download databases
+
+```powershell
+pg-migrate download
+```
+
+Pick a connection, then tick one or more databases in the list (space = tick, `a` = all). Each is saved,
+structure and data from one snapshot, as `backups/<database>-<hash>/<database>.sql` plus `backup.json`,
+the same format as the migration backup above. Restore one with `psql ... -f <file>`. Nothing on the
+server changes. When several are downloaded, one that fails does not stop the others.
+
+```powershell
+pg-migrate download -y --server neon --database neondb --backup-dir D:\db-backups
+pg-migrate download -y --server coolify --all
+```
+
+`--database` can be repeated, `--all` takes every database the login may open, and `--schema` /
+`--exclude-schema` limit what is saved. `SOURCE_DATABASE_URL` works as a default.
+
+## Connections
+
+```powershell
+pg-migrate connections
+```
+
+Add a connection to any local or remote server: fill in host, port, user, password, database and SSL
+mode, or paste a `postgresql://` URL. It is tested right away and saved under a name of your choice
+(in `~/.my-scripts/pg-migrate/connections.json`, password included). Every action lists the saved
+connections, and `--source`, `--target` and `--server` accept their names. Picking one tests it;
+saved ones can also be edited, renamed or removed here.
 
 ## Notes
 

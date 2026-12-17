@@ -1,4 +1,4 @@
-import { confirm, input, number, password, search, select, Separator } from '@inquirer/prompts';
+import { checkbox, confirm, input, number, password, search, select, Separator } from '@inquirer/prompts';
 import { AppError } from '#shared/errors.ts';
 
 export { Separator };
@@ -44,6 +44,22 @@ export async function choose<T>(
     pageSize: pageSize(),
     loop: false,
     ...(opts.default !== undefined ? { default: opts.default } : {}),
+  });
+}
+
+/** Space to tick, a to tick all, Enter to accept. At least one must be ticked. */
+export async function chooseMany<T>(message: string, choices: Array<Choice<T> & { checked?: boolean }>): Promise<T[]> {
+  return checkbox<T>({
+    message,
+    choices: choices.map((ch) => ({
+      name: ch.name,
+      value: ch.value,
+      checked: ch.checked ?? false,
+      ...(ch.disabled !== undefined ? { disabled: ch.disabled } : {}),
+    })),
+    pageSize: pageSize(),
+    loop: false,
+    required: true,
   });
 }
 
