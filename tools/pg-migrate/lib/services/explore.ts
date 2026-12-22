@@ -149,12 +149,31 @@ export async function describeTable(client: pg.Client, schema: string, table: st
 
 /** The SELECT for one page. Every value comes back as text, so any type can be shown. */
 export function rowsSql(schema: string, table: string, query: RowsQuery): string {
-  const columns = query.columns.map((name) => `${quoteName(name)}::text as ${quoteName(name)}`).join(', ');
+  return selectSql(schema, table, query, (name) => `${quoteName(name)}::text as ${quoteName(name)}`);
+}
+
+function selectSql(schema: string, table: string, query: RowsQuery, column: (name: string) => string): string {
+  const columns = query.columns.map(column).join(', ');
   const where = query.filter?.trim() ? ` where ${query.filter.trim()}` : '';
   const order = query.orderBy.length
     ? ` order by ${query.orderBy.map((o) => `${quoteName(o.column)}${o.descending ? ' desc' : ''}`).join(', ')}`
     : '';
   return `select ${columns || '*'} from ${qualifiedName(schema, table)}${where}${order} limit ${query.limit} offset ${query.offset}`;
+}
+
+/** The same page, each row as JSON text. PostgreSQL writes it, so numbers keep every digit and json stays json. */
+export async function fetchJsonRows(
+  client: pg.Client,
+  schema: string,
+  table: string,
+  query: RowsQuery,
+): Promise<string[]> {
+  const { rows } = await client.query<{ json: string }>(jsonRowsSql(schema, table, query));
+  return rows.map((r) => r.json);
+}
+
+export function jsonRowsSql(schema: string, table: string, query: RowsQuery): string {
+  return `select row_to_json("_page_row")::text as json from (${selectSql(schema, table, query, quoteName)}) "_page_row"`;
 }
 
 export async function fetchRows(
@@ -166,6 +185,20 @@ export async function fetchRows(
   const { rows } = await client.query<Record<string, string | null>>(rowsSql(schema, table, query));
   return rows;
 }
+
+/** Numbers line up on the right. */
+export const isNumericType = (type: string): boolean =>
+  /^(smallint|integer|bigint|real|double precision|numeric|money|oid)(\(.*\))?$/.test(type);
+
+export const numericColumns = (columns: ColumnInfo[]): Set<string> =>
+  new Set(columns.filter((col) => isNumericType(col.type)).map((col) => col.name));
+
+/** By primary key, which keeps the pages stable. */
+export const primaryKeyOrder = (columns: ColumnInfo[]): RowsQuery['orderBy'] =>
+  columns
+    .filter((col) => col.primaryKey !== null)
+    .sort((a, b) => a.primaryKey! - b.primaryKey!)
+    .map((col) => ({ column: col.name, descending: false }));
 
 /** The exact number of rows, or null when counting takes more than a few seconds. */
 export async function countRows(

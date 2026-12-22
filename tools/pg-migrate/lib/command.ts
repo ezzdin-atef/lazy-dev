@@ -1,4 +1,4 @@
-import type { Command } from 'commander';
+import { Option, type Command } from 'commander';
 import { collect, wholeNumber } from '#shared/cli/options.ts';
 import { createProgram, runAction } from '#shared/cli/program.ts';
 import { choose, isInteractive, Separator } from '#shared/ui/prompts.ts';
@@ -10,6 +10,7 @@ import { createWorkflow, type CreateOptions } from './workflows/create.ts';
 import { databasesWorkflow, type DatabasesOptions } from './workflows/databases.ts';
 import { downloadWorkflow, type DownloadOptions } from './workflows/download.ts';
 import { migrateWorkflow } from './workflows/migrate.ts';
+import { FORMATS, showWorkflow, type ShowOptions } from './workflows/show.ts';
 
 const EXAMPLES = `
 Run without options to pick an action from a menu.
@@ -23,6 +24,7 @@ Examples:
   pg-migrate create --server coolify
   pg-migrate databases --server coolify
   pg-migrate browse --server coolify --database shop
+  pg-migrate show --server coolify --database shop --table users
   pg-migrate download --server neon --database neondb
   pg-migrate download -y --server coolify --all
   pg-migrate connections`;
@@ -34,6 +36,7 @@ export interface Workflows {
   download: (options: DownloadOptions) => Promise<number>;
   databases: (options: DatabasesOptions) => Promise<number>;
   browse: (options: BrowseOptions) => Promise<number>;
+  show: (options: ShowOptions) => Promise<number>;
   connections: () => Promise<number>;
 }
 
@@ -43,6 +46,7 @@ const DEFAULT_WORKFLOWS: Workflows = {
   download: downloadWorkflow,
   databases: databasesWorkflow,
   browse: browseWorkflow,
+  show: showWorkflow,
   connections: connectionsWorkflow,
 };
 
@@ -120,6 +124,25 @@ export function createMigrateProgram(workflows: Partial<Workflows> = {}): Comman
     .action((options: BrowseOptions) => runAction(() => run.browse(options)));
 
   program
+    .command('show')
+    .description('Print the tables of a database, or the rows of one table. Asks nothing and changes nothing.')
+    .option('--server <url|name>', 'the server to read (env: SOURCE_DATABASE_URL)')
+    .option('--database <name>', 'which database, if not the one in the URL')
+    .option('--table <name>', 'print the rows of this table: name or schema.name')
+    .option('--structure', 'print the columns, indexes and constraints of --table instead')
+    .optionsGroup('Which rows:')
+    .option('--columns <names...>', 'only these columns, e.g. id,email')
+    .option('--where <condition>', `a SQL condition, e.g. "email like '%@gmail.com'"`)
+    .option('--sort <column>', 'sort by this column (default: the primary key)')
+    .option('--desc', 'highest or newest first')
+    .option('--limit <n>', 'rows per page', wholeNumber(1, 1_000_000), 20)
+    .option('--page <n>', 'which page', wholeNumber(1, 1_000_000), 1)
+    .optionsGroup('Output:')
+    .addOption(new Option('--format <format>', 'how to print it').choices(FORMATS).default('table'))
+    .option('--width <n>', 'fit tables in this many characters (default: the terminal)', wholeNumber(20, 10_000))
+    .action((options: ShowOptions) => runAction(() => run.show(options)));
+
+  program
     .command('connections')
     .description('Add, test, edit or remove saved connections to local or remote servers.')
     .action(() => runAction(() => run.connections()));
@@ -131,7 +154,7 @@ export function createMigrateProgram(workflows: Partial<Workflows> = {}): Comman
 const givenOnCommandLine = (command: Command): boolean =>
   command.options.some((option) => command.getOptionValueSource(option.attributeName()) === 'cli');
 
-type Action = keyof Workflows | 'exit';
+type Action = Exclude<keyof Workflows, 'show'> | 'exit';
 
 async function menu(run: Workflows, options: MigrateOptions): Promise<number> {
   out.heading('PostgreSQL');

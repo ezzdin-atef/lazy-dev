@@ -3,21 +3,34 @@ import { EXIT } from '#shared/cli/program.ts';
 import { isCancel } from '#shared/errors.ts';
 import { ask, choose, chooseMany, requireInteractive, searchChoose, Separator } from '#shared/ui/prompts.ts';
 import { withSpinner } from '#shared/ui/spinner.ts';
-import { makeTable } from '#shared/ui/table.ts';
 import { c, icon, out } from '#shared/ui/theme.ts';
-import { formatCount, pluralize } from '#shared/utils/format.ts';
+import { displayWidth, formatCount, padEnd, pluralize } from '#shared/utils/format.ts';
 import { askServer, openServer } from '../prompts/server.prompt.ts';
-import { renderRecord, renderRows, type Row } from '../prompts/rows-view.ts';
+import {
+  prettyJson,
+  renderCsv,
+  renderMarkdown,
+  renderRecord,
+  renderRecords,
+  renderRows,
+  renderWide,
+  type Row,
+} from '../prompts/rows-view.ts';
+import { describeEstimate, KIND_LABEL, renderStructure } from '../prompts/tables-view.ts';
 import { resolveServerUrl } from '../saved-servers.ts';
 import type { DbServer } from '../services/connection.ts';
 import { listDatabases } from '../services/databases.ts';
+import type { Format } from './show.ts';
 import {
   connectReadOnly,
   countRows,
   describeTable,
+  fetchJsonRows,
   fetchRows,
   listSchemas,
   listTables,
+  numericColumns,
+  primaryKeyOrder,
   type RowsQuery,
   type TableInfo,
   type TableStructure,
@@ -29,7 +42,13 @@ export interface BrowseOptions {
 }
 
 const BACK = { name: c.dim(`${icon.back} Back`), value: 'back' as const };
-const width = (): number => process.stdout.columns || 120;
+/** One less than the terminal: some terminals wrap a line that fills it exactly. */
+const width = (): number => (process.stdout.columns || 120) - 1;
+/** Pad every text to the longest one (up to 40), so what follows lines up. */
+function aligner(texts: string[]): (text: string) => string {
+  const longest = Math.min(40, Math.max(0, ...texts.map(displayWidth)));
+  return (text) => padEnd(text, longest);
+}
 const pageRows = (): number => Math.max(5, Math.min(50, (process.stdout.rows || 30) - 20));
 
 /** Walk a server: databases, schemas, tables, then the rows of a table. Read-only. */
@@ -49,10 +68,15 @@ export async function browseServer(start: DbServer, database?: string): Promise<
   for (;;) {
     const databases = (await listDatabases(server)).filter((d) => d.canConnect);
     out.heading(`${icon.server}${server.user}@${server.host}:${server.port}`);
+    const name = aligner(databases.map((d) => d.name));
+    const size = aligner(databases.map((d) => d.size ?? ''));
     const picked = await choose<string>(
       'Which database?',
       [
-        ...databases.map((d) => ({ name: `${d.name}  ${c.dim(`${d.size ?? ''}  owner ${d.owner}`)}`, value: d.name })),
+        ...databases.map((d) => ({
+          name: `${name(d.name)}  ${c.dim(`${size(d.size ?? '')}  owner ${d.owner}`)}`,
+          value: d.name,
+        })),
         new Separator(),
         { name: '🔌 Another connection', value: '\0other' },
         { name: '🚪 Done', value: '\0done' },
@@ -93,21 +117,11 @@ async function browseDatabase(server: DbServer, database: string): Promise<void>
   }
 }
 
-const KIND_LABEL: Record<TableInfo['kind'], string> = {
-  table: '',
-  partitioned: 'partitioned',
-  view: 'view',
-  'materialized view': 'mat. view',
-  'foreign table': 'foreign',
-};
-
-function describeEstimate(t: TableInfo): string {
-  if (t.kind === 'view') return '';
-  return t.estimatedRows < 0 ? '? rows' : `~${pluralize(t.estimatedRows, 'row')}`;
-}
-
 async function browseSchema(client: pg.Client, database: string, schema: string, only: boolean): Promise<void> {
   const tables = await listTables(client, schema);
+  const name = aligner(tables.map((t) => t.name));
+  const estimate = aligner(tables.map(describeEstimate));
+  const size = aligner(tables.map((t) => t.size));
   for (;;) {
     out.heading(`📚 ${database}${c.dim(' / ')}${schema}  ${c.dim(pluralize(tables.length, 'table'))}`);
     if (!tables.length) {
@@ -117,7 +131,7 @@ async function browseSchema(client: pg.Client, database: string, schema: string,
     const picked = await searchChoose<TableInfo | 'back'>(
       'Which table? (type to search)',
       tables.map((t) => ({
-        name: `${t.name}  ${c.dim([KIND_LABEL[t.kind], describeEstimate(t), t.size].filter(Boolean).join('  '))}`,
+        name: `${name(t.name)}  ${c.dim(`${estimate(describeEstimate(t))}  ${size(t.size)}  ${KIND_LABEL[t.kind]}`)}`,
         value: t,
         keywords: t.kind,
       })),
@@ -145,50 +159,51 @@ async function browseTable(client: pg.Client, table: TableInfo): Promise<void> {
     );
     if (picked === 'back') return;
     last = picked;
-    if (picked === 'structure') printStructure(structure);
+    if (picked === 'structure') out.line(renderStructure(structure, width()));
     else await browseRows(client, table, structure);
   }
 }
 
-function printStructure({ columns, indexes, constraints }: TableStructure): void {
-  const table = makeTable(['Column', 'Type', 'Null', 'Default', 'Key']);
-  for (const col of columns)
-    table.push([
-      col.name,
-      col.type,
-      col.nullable ? c.dim('null') : 'not null',
-      col.default ?? '',
-      col.primaryKey === null ? '' : c.accent('PK'),
-    ]);
-  out.line(table.toString());
-  if (indexes.length) {
-    out.line(c.bold('Indexes'));
-    for (const i of indexes) out.line(`  ${i.name}  ${c.dim(i.definition)}`);
-  }
-  if (constraints.length) {
-    out.line(c.bold('Constraints'));
-    for (const k of constraints) out.line(`  ${k.name}  ${c.dim(k.definition)}`);
-  }
+type RowAction =
+  'next' | 'previous' | 'first' | 'last' | 'open' | 'format' | 'filter' | 'unfilter' | 'sort' | 'columns' | 'back';
+
+const FORMAT_CHOICES: Array<{ name: string; value: Format }> = [
+  { name: `Table          ${c.dim('the columns that fit, long text cut')}`, value: 'table' },
+  { name: `Wide table     ${c.dim('every column, in several tables below each other')}`, value: 'wide' },
+  { name: `Records        ${c.dim('one block per row, full values')}`, value: 'record' },
+  { name: `JSON           ${c.dim('indented, with real numbers and booleans')}`, value: 'json' },
+  { name: `CSV            ${c.dim('for spreadsheets')}`, value: 'csv' },
+  { name: `Markdown       ${c.dim('for issues and docs')}`, value: 'markdown' },
+];
+
+/** The last format picked, offered first for the next table. */
+let lastFormat: Format = 'table';
+
+async function askFormat(): Promise<Format> {
+  lastFormat = await choose('How do you want to see the rows?', FORMAT_CHOICES, { default: lastFormat });
+  return lastFormat;
 }
 
-type RowAction = 'next' | 'previous' | 'first' | 'last' | 'open' | 'filter' | 'unfilter' | 'sort' | 'columns' | 'back';
+/** Fewer rows per page when each one takes many lines. */
+const rowsPerPage = (format: Format): number =>
+  format === 'record' || format === 'json' ? 5 : format === 'wide' ? Math.min(10, pageRows()) : pageRows();
 
 /** One page at a time, with paging, a filter, sorting, column choice and a full view of one row. */
 async function browseRows(client: pg.Client, table: TableInfo, structure: TableStructure): Promise<void> {
   const all = structure.columns.map((col) => col.name);
-  const primaryKey = structure.columns
-    .filter((col) => col.primaryKey !== null)
-    .sort((a, b) => a.primaryKey! - b.primaryKey!)
-    .map((col) => ({ column: col.name, descending: false }));
-  // Sorting by the primary key keeps the pages stable.
-  const query: RowsQuery = { columns: all, orderBy: primaryKey, limit: pageRows(), offset: 0 };
+  const primaryKey = primaryKeyOrder(structure.columns);
+  const numeric = numericColumns(structure.columns);
+  let format = await askFormat();
+  const query: RowsQuery = { columns: all, orderBy: primaryKey, limit: rowsPerPage(format), offset: 0 };
   let total = await countRows(client, table.schema, table.name);
   let action: RowAction = 'next';
 
   for (;;) {
     let rows: Row[];
+    let json: string[] = [];
     try {
       rows = await fetchRows(client, table.schema, table.name, query);
+      if (format === 'json') json = await fetchJsonRows(client, table.schema, table.name, query);
     } catch (err) {
       if (!query.filter) throw err;
       out.fail(`The filter did not work: ${(err as Error).message}`);
@@ -197,7 +212,7 @@ async function browseRows(client: pg.Client, table: TableInfo, structure: TableS
       total = await countRows(client, table.schema, table.name);
       continue;
     }
-    printPage(table, query, rows, total);
+    printPage(table, query, rows, total, () => renderPage(format, query, rows, json, numeric));
 
     const atEnd = total === null ? rows.length < query.limit : query.offset + rows.length >= total;
     const lastOffset = total === null ? null : Math.max(0, Math.floor((total - 1) / query.limit) * query.limit);
@@ -207,6 +222,10 @@ async function browseRows(client: pg.Client, table: TableInfo, structure: TableS
       { name: '⏮  First page', value: 'first' as const, disabled: query.offset === 0 },
       { name: '⏭  Last page', value: 'last' as const, disabled: lastOffset === null || query.offset === lastOffset },
       { name: '🔎 Open a row (every column, full values)', value: 'open' as const, disabled: !rows.length },
+      {
+        name: `🎨 Format${c.dim(' (table, wide table, records, JSON, CSV, Markdown)')}`,
+        value: 'format' as const,
+      },
       { name: `🧮 Filter${query.filter ? c.dim(` (now: ${query.filter})`) : ''}`, value: 'filter' as const },
       ...(query.filter ? [{ name: '✖  Clear the filter', value: 'unfilter' as const }] : []),
       {
@@ -239,6 +258,11 @@ async function browseRows(client: pg.Client, table: TableInfo, structure: TableS
       case 'open':
         await openRow(client, table, query, rows, all);
         break;
+      case 'format':
+        format = await askFormat();
+        query.limit = rowsPerPage(format);
+        query.offset = Math.floor(query.offset / query.limit) * query.limit;
+        break;
       case 'filter': {
         query.filter = await askFilter(query.filter);
         query.offset = 0;
@@ -269,7 +293,7 @@ function describeOrder(query: RowsQuery): string {
   return query.orderBy.map((o) => `${o.column}${o.descending ? ' desc' : ''}`).join(', ');
 }
 
-function printPage(table: TableInfo, query: RowsQuery, rows: Row[], total: number | null): void {
+function printPage(table: TableInfo, query: RowsQuery, rows: Row[], total: number | null, render: () => string): void {
   const from = query.offset + 1;
   const to = query.offset + rows.length;
   const of = total === null ? 'many (counting took too long)' : formatCount(total);
@@ -278,8 +302,27 @@ function printPage(table: TableInfo, query: RowsQuery, rows: Row[], total: numbe
     out.info(query.offset ? 'No more rows.' : 'No rows.');
     return;
   }
-  out.line(renderRows(query.columns, rows, from, width()));
+  out.line(render());
   out.line(c.dim(`Rows ${formatCount(from)}-${formatCount(to)} of ${of}`));
+}
+
+function renderPage(format: Format, query: RowsQuery, rows: Row[], json: string[], numeric: Set<string>): string {
+  const { columns } = query;
+  const first = query.offset + 1;
+  switch (format) {
+    case 'table':
+      return renderRows(columns, rows, first, width(), { numeric });
+    case 'wide':
+      return renderWide(columns, rows, first, width(), { numeric });
+    case 'record':
+      return renderRecords(columns, rows, first, width());
+    case 'json':
+      return `[\n${json.map((row) => prettyJson(row).replace(/^/gm, '  ')).join(',\n')}\n]`;
+    case 'csv':
+      return renderCsv(columns, rows);
+    case 'markdown':
+      return renderMarkdown(columns, rows, numeric);
+  }
 }
 
 async function openRow(

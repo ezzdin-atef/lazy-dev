@@ -12,6 +12,7 @@ Run without options for a menu with every action:
 | Clone a database to another server                            | `pg-migrate` (options below) |
 | Create a UTF8 database and a user with a password             | `pg-migrate create`          |
 | Database navigator: look inside databases, tables and rows    | `pg-migrate browse`          |
+| Print tables and rows in the shell, as table, JSON, CSV, ...  | `pg-migrate show`            |
 | List the databases of a connection, and download any of them  | `pg-migrate databases`       |
 | Download one, several or all databases to this computer       | `pg-migrate download`        |
 | Add, test, edit or remove saved connections (local or remote) | `pg-migrate connections`     |
@@ -131,16 +132,55 @@ Walk a server step by step: pick a connection, a database (with sizes), a schema
 is only `public`) and a table (type to search; with row estimates and sizes). For a table you get:
 
 - **Structure**: columns with type, null, default and primary key, plus indexes and constraints.
-- **Rows**, one page at a time, sorted by the primary key. The page fits the terminal: long values are
-  cut, and columns that do not fit are listed as "+N more". From the page you can:
+- **Rows**, one page at a time, sorted by the primary key. It asks how to show them: table (the columns that
+  fit), wide table (every column), records, JSON, CSV or Markdown. From the page you can:
   - go to the next, previous, first or last page (Enter repeats the last move),
   - open a row to see every column with full values,
+  - change the format,
   - filter with a SQL condition, e.g. `email like '%@gmail.com'`,
   - sort by any column, ascending or descending,
   - pick which columns to show.
 
 The navigator only reads: its connection is read-only, so nothing can be changed by accident, and
 queries stop after 60 seconds. The list of databases (`pg-migrate databases`) also leads here.
+
+## Print tables and rows
+
+`show` prints and exits, so it works in PowerShell, Bash, scripts and pipes. Like the navigator, it only
+reads.
+
+```powershell
+pg-migrate show --server coolify --database shop                             # every table
+pg-migrate show --server coolify --database shop --table users               # the first 20 rows
+pg-migrate show --server coolify --database shop --table users --structure   # columns, indexes, keys
+pg-migrate show --server coolify --database shop --table users --columns id,email --where "email like '%@gmail.com'" --sort created_at --desc --limit 50 --page 2
+```
+
+`--server` takes a URL or a saved connection (default: `SOURCE_DATABASE_URL`). Without `--database` it uses
+the one in the URL. `--table` takes `users` or `sales.users`. `--format` picks the output:
+
+| Format     | Good for                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------- |
+| `table`    | Reading (default). Fits the terminal: long values are cut, columns that do not fit are named |
+| `wide`     | Every column: those that do not fit continue in another table below                          |
+| `record`   | Wide tables: one block per row, every column, full values, indented JSON                     |
+| `json`     | Scripts: numbers, booleans and json columns keep their type                                  |
+| `csv`      | Spreadsheets. NULL is empty, empty text is `""`                                              |
+| `markdown` | Pasting into issues and docs                                                                 |
+
+`json`, `csv` and `markdown` print only data; notes such as "Rows 1-20 of 1,234" go to stderr. Piped tables
+use plain `+---+` borders and no colors.
+
+```powershell
+pg-migrate show --server coolify --database shop --table users --format json | ConvertFrom-Json | Where-Object active
+```
+
+```bash
+pg-migrate show --server coolify --database shop --table users --format csv --limit 1000 > users.csv
+```
+
+If accents or Arabic text look wrong after a pipe in PowerShell, run
+`[Console]::OutputEncoding = [Text.Encoding]::UTF8` first.
 
 ## List databases
 
